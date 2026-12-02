@@ -423,7 +423,7 @@
         midground = `
           ${drawCodeSkyline(W, H, seed, panel.added, panel.deleted, '#141414', 0.22)}
           <rect x="0" y="${H - 36}" width="${W}" height="36" fill="#212529" stroke="#141414" stroke-width="3"/>
-          <text x="16" y="${H - 13}" font-family="'Courier New', monospace" font-size="13" font-weight="bold" fill="#63E6BE">&gt; git init &amp;&amp; git commit -m "Genesis"</text>
+          <text x="${W - 18}" y="${H - 13}" text-anchor="end" font-family="'Courier New', monospace" font-size="13" font-weight="bold" fill="#63E6BE">&gt; git init &amp;&amp; git commit -m "Genesis"</text>
         `;
         actors = `
           ${drawCharacterFigure(hero1, { x: W * 0.5 - 75, y: 76, scale: 1.05, emotion: 'proud' })}
@@ -681,7 +681,7 @@
     `;
 
     return `
-      <svg viewBox="0 0 ${W} ${H}" class="panel-scene-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+      <svg viewBox="0 0 ${W} ${H}" class="panel-scene-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
         ${bg}
         ${midground}
         ${actors}
