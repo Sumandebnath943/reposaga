@@ -112,10 +112,10 @@
   // pose: 'heroic' | 'battle' | 'shocked' | 'victory' | 'ghost' | 'desk'
   function drawComicHero(char, { x = 0, y = 0, scale = 1, flip = false, pose = 'heroic', emotion = null } = {}) {
     const c = char || fallbackCharacter('main.ts');
-    const seed = c.seed || hashPath(c.path || 'hero');
-    const pal = SUIT_PALETTES[seed % SUIT_PALETTES.length];
-    const skin = SKIN_TONES[(seed >> 3) % SKIN_TONES.length];
-    const hair = HAIR_COLORS[(seed >> 5) % HAIR_COLORS.length];
+    const seed = (c.seed || hashPath(c.path || 'hero')) >>> 0;
+    const pal = SUIT_PALETTES[seed % SUIT_PALETTES.length] || SUIT_PALETTES[0];
+    const skin = SKIN_TONES[(seed >>> 3) % SKIN_TONES.length] || SKIN_TONES[0];
+    const hair = HAIR_COLORS[(seed >>> 5) % HAIR_COLORS.length] || HAIR_COLORS[0];
     const ink = '#121216';
 
     const isGhost = !!c.isDeleted || pose === 'ghost';
