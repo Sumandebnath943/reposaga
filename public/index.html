@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="zine">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RepoSaga — Explain It Like My Repo</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Control Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-stamp">REPOSAGA</span>
+        <span class="brand-sub">100% Free Procedural Git Comic</span>
+      </div>
+
+      <form class="repo-form" id="repoForm">
+        <input
+          type="text"
+          id="repoPathInput"
+          class="repo-input"
+          placeholder="Paste local Git repo path (e.g. C:\code\my-app)"
+          autocomplete="off"
+        />
+        <button type="submit" class="btn btn-primary">Generate Comic</button>
+      </form>
+
+      <div class="toolbar-actions">
+        <button type="button" class="btn" id="demoBtn">Demo Story</button>
+        <button type="button" class="btn btn-accent" id="exportBtn">Export HTML</button>
+        <select id="themeSelect" class="btn-select" aria-label="Visual Theme">
+          <option value="zine">Indie Zine</option>
+          <option value="noir">Manga Noir</option>
+          <option value="cyber">Cyber Verse</option>
+        </select>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="status-banner"></div>
+
+    <!-- Comic Book Issue Cover -->
+    <section class="comic-cover">
+      <div>
+        <div class="cover-meta-row">
+          <span class="issue-box" id="coverIssue">ISSUE #1</span>
+          <span class="genre-pill" id="coverGenre">ORIGIN STORY</span>
+          <span class="price-box">PRICE: $0.00 • OFFLINE ART</span>
+        </div>
+        <h1 class="cover-title" id="coverTitle">Loading Chronicle...</h1>
+        <p class="cover-tagline" id="coverTagline"></p>
+
+        <div class="cover-stats">
+          <div class="stat-chip">
+            <span class="stat-value" id="statCommits">0</span>
+            <span class="stat-label">Commits</span>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-value" id="statAuthors">0</span>
+            <span class="stat-label">Authors</span>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-value diff-add" id="statAdded">+0</span>
+            <span class="stat-label">Lines Born</span>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-value diff-del" id="statDeleted">-0</span>
+            <span class="stat-label">Lines Purged</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cover-art-frame" id="coverArtFrame"></div>
+    </section>
+
+    <!-- Interactive Drama Timeline -->
+    <section class="timeline-deck">
+      <div class="timeline-header">
+        <div class="timeline-title">Interactive Drama Timeline (Click Any Beat)</div>
+        <div class="timeline-controls">
+          <button type="button" class="btn btn-primary" id="playStoryBtn">▶ Auto-Play Saga</button>
+        </div>
+      </div>
+      <div class="timeline-bars" id="timelineBars"></div>
+      <div class="timeline-readout" id="timelineReadout">Hover or click commits to scrub history.</div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs-row">
+      <button type="button" class="tab-btn active" data-tab="comic">Comic Chronicle</button>
+      <button type="button" class="tab-btn" data-tab="cast">Cast &amp; Duos</button>
+      <button type="button" class="tab-btn" data-tab="log">Commit Log</button>
+    </nav>
+
+    <!-- View 1: Comic Chronicle -->
+    <main class="view-section active" data-view="comic">
+      <div id="chaptersContainer"></div>
+    </main>
+
+    <!-- View 2: Cast of Characters & Duos -->
+    <section class="view-section" data-view="cast">
+      <h2 class="section-heading">Starring File Characters</h2>
+      <div class="characters-grid" id="charactersGrid"></div>
+
+      <h2 class="section-heading">Inseparable Duos (Co-Change Bonds)</h2>
+      <div class="duos-grid" id="duosGrid"></div>
+
+      <h2 class="section-heading">Human Creators</h2>
+      <div class="authors-strip" id="authorsStrip"></div>
+    </section>
+
+    <!-- View 3: Raw Commit Log -->
+    <section class="view-section" data-view="log">
+      <div class="log-table-wrap">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>Hash</th>
+              <th>Date</th>
+              <th>Author</th>
+              <th>Commit Message</th>
+              <th>Diff</th>
+            </tr>
+          </thead>
+          <tbody id="rawLogBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Panel Commit Inspector Modal -->
+  <div class="modal-backdrop" id="inspectorModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong id="modalTitle" style="font-family:var(--font-display);font-size:1.15rem;letter-spacing:0.6px;">Panel Details</strong>
+        <button type="button" class="modal-close" id="modalCloseBtn">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="/comic-engine.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
