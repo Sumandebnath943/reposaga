@@ -32,7 +32,7 @@
       <div class="nav-actions">
         <button type="button" class="btn btn-ai" id="aiDrawerBtn">
           <span class="ai-dot" id="aiDot"></span>
-          <span>✨ AI Writer</span>
+          <span>✨ AI Director</span>
         </button>
         <button type="button" class="btn" id="exportBtn">Export</button>
         <select id="themeSelect" class="select-clean" aria-label="Theme">
@@ -47,51 +47,55 @@
   <div class="app-shell">
     <div id="statusBanner" class="status-banner"></div>
 
-    <!-- Clean Minimal Issue Header -->
-    <header class="issue-header">
-      <div>
-        <div class="issue-kicker">
-          <span class="pill-tag" id="coverGenre">REFACTOR ODYSSEY</span>
-          <span class="pill-tag ai" id="aiScriptBadge" style="display:none;">✨ AI SCRIPTED</span>
-          <span id="issueStatsLine">48 commits · 4 authors · +14,820 / -6,390</span>
-        </div>
-        <h1 class="issue-title" id="coverTitle">Loading Chronicle...</h1>
-        <p class="issue-tagline" id="coverTagline"></p>
+    <!-- Compact Reader Sub-Bar (View Switcher + Slim Timeline) -->
+    <div class="reader-subbar">
+      <div class="subbar-left">
+        <span class="pill-tag" id="coverGenre">COMIC CHRONICLE</span>
+        <span class="pill-tag ai" id="aiScriptBadge" style="display:none;">✨ AI DIRECTED</span>
+        <span class="subbar-meta" id="issueStatsLine">Loading...</span>
       </div>
 
-      <div class="issue-controls">
+      <div class="subbar-right">
         <div class="segmented" role="tablist">
-          <button type="button" class="tab-btn active" data-tab="comic">Comic</button>
+          <button type="button" class="tab-btn active" data-tab="comic">Comic Book</button>
           <button type="button" class="tab-btn" data-tab="cast">Cast</button>
           <button type="button" class="tab-btn" data-tab="log">Commits</button>
         </div>
-        <button type="button" class="btn" id="playStoryBtn">▶ Play</button>
+        <button type="button" class="btn" id="playStoryBtn">▶ Auto-Flip</button>
       </div>
-    </header>
-
-    <!-- Slim Timeline Scrubber -->
-    <div class="mini-timeline">
-      <div class="timeline-bars" id="timelineBars"></div>
-      <div class="timeline-readout" id="timelineReadout">Click any beat to jump</div>
     </div>
 
-    <!-- Clean Arc Jump Bar (shown for multi-arc comics) -->
-    <nav class="arc-nav" id="arcNav" aria-label="Jump to Story Arc"></nav>
-
-    <!-- View 1: Printed Comic Book Pages -->
+    <!-- View 1: TRUE PAGE-TURNER COMIC BOOK READER -->
     <main class="view-section active" data-view="comic">
-      <div id="chaptersContainer"></div>
+      <div class="book-stage">
+        <button type="button" class="turn-btn turn-prev" id="prevPageEdge" aria-label="Previous Page" title="Previous Page (←)">‹</button>
+
+        <div class="book-frame" id="bookFrame">
+          <!-- Active Single Comic Page renders here! -->
+          <div id="activePageSlot"></div>
+        </div>
+
+        <button type="button" class="turn-btn turn-next" id="nextPageEdge" aria-label="Next Page" title="Next Page (→)">›</button>
+      </div>
+
+      <!-- Bottom Page Flipper Controls & Page Dots -->
+      <div class="book-controls">
+        <button type="button" class="btn" id="prevPageBtn">← Prev Page</button>
+        <div class="page-dots" id="pageDots"></div>
+        <button type="button" class="btn btn-primary" id="nextPageBtn">Next Page →</button>
+      </div>
+      <div class="keyboard-hint">Tip: Press <strong>←</strong> / <strong>→</strong> arrow keys to turn pages · Click any panel to inspect its commit</div>
     </main>
 
     <!-- View 2: Cast & Duos -->
     <section class="view-section" data-view="cast">
-      <h3 class="section-label">Starring Files</h3>
+      <h3 class="section-label">Starring Cast</h3>
       <div class="characters-grid" id="charactersGrid"></div>
 
       <h3 class="section-label">Inseparable Duos</h3>
       <div class="duos-grid" id="duosGrid"></div>
 
-      <h3 class="section-label">Authors</h3>
+      <h3 class="section-label">Creators</h3>
       <div class="authors-strip" id="authorsStrip"></div>
     </section>
 
@@ -125,17 +129,21 @@
     </div>
   </div>
 
-  <!-- Free AI Comic Writer Modal -->
+  <!-- Free AI Comic Director Modal -->
   <div class="modal-backdrop" id="aiModal">
     <div class="modal-card">
       <div class="modal-header">
-        <strong>✨ Free AI Comic Writer</strong>
+        <strong>✨ Free AI Comic Writer &amp; Art Director</strong>
         <button type="button" class="modal-close" id="aiModalCloseBtn">✕</button>
       </div>
       <div class="modal-body">
         <div id="envKeyBadge" class="env-badge">
           ✓ OPENROUTER_API_KEY detected in local .env — leave API Key blank to use it!
         </div>
+
+        <p style="margin-top:0;font-size:0.84rem;color:var(--muted);">
+          Scripts your entire multi-arc comic in reliable 3-arc batches—writing continuous comedy dialogue AND directing unique scenes, lighting moods, cameras, poses, and props for every panel.
+        </p>
 
         <div class="field-group">
           <label for="aiProviderSelect">Provider</label>
@@ -172,16 +180,16 @@
         <div class="field-group">
           <label for="aiToneSelect">Story Tone</label>
           <select id="aiToneSelect" class="field-select">
-            <option value="indie graphic novel (witty, dramatic, grounded in real engineering banter)">Indie Graphic Novel</option>
-            <option value="shonen manga action (high-stakes anime energy, rivals, power-ups)">Shonen Manga Action</option>
-            <option value="hardboiled noir detective comic (rainy midnight monologue, dry humor)">Midnight Tech Noir</option>
-            <option value="chaotic startup comedy strip (sharp satire, deadpan punchlines)">Startup Comedy Strip</option>
+            <option value="XKCD meets Into the Spider-Verse (hilarious, relatable, witty banter, zero tech jargon)">Indie Graphic Novel (XKCD × Spider-Verse)</option>
+            <option value="shonen manga action comedy (high-stakes anime energy, rivals, dramatic power-ups, funny panic)">Shonen Manga Action</option>
+            <option value="hardboiled noir detective comedy (rainy midnight monologue, dry deadpan sarcasm)">Midnight Tech Noir</option>
+            <option value="chaotic startup sitcom comic (sharp satire, deadpan punchlines, running gags)">Startup Sitcom Strip</option>
           </select>
         </div>
 
         <div class="ai-actions-row">
           <button type="button" class="btn" id="aiTestBtn">Test Connection</button>
-          <button type="button" class="btn btn-primary" id="aiRewriteBtn">✨ Script Comic with AI</button>
+          <button type="button" class="btn btn-primary" id="aiRewriteBtn">✨ Direct Full Comic with AI</button>
         </div>
 
         <div id="aiFeedback" class="ai-feedback"></div>

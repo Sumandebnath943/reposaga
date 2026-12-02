@@ -136,9 +136,129 @@
     ADVENTURE_BEAT: 'CHAPTER_CLIMAX',
   };
 
-  function craftPanelStory(commit, ctx, usedTemplates) {
+  const ALL_SETTINGS = [
+    'rooftop_sunrise', 'blueprint_lab', 'neon_cyber_alley', 'pixel_arcade',
+    'city_highway', 'harbor_ocean', 'forest_trail', 'cosmic_space',
+    'server_bunker', 'storm_cliff', 'volcano_forge', 'command_bridge',
+    'midnight_desk', 'launch_pad', 'time_vortex', 'shattered_void',
+  ];
+  const ALL_MOODS = [
+    'golden_hour', 'electric_violet', 'mint_fresh', 'sunset_coral',
+    'acid_cyber', 'ocean_breeze', 'amber_workshop', 'crimson_alert',
+    'midnight_neon', 'noir_ink',
+  ];
+  const ALL_CAMERAS = ['wide', 'closeup', 'action_leap', 'low_angle', 'dutch_tilt', 'two_shot', 'split_vs'];
+  const ALL_POSES = ['pointing', 'heroic', 'running', 'thinking', 'battle', 'victory', 'shocked', 'facepalm'];
+
+  function pickNotLast(candidates, lastVal, usedCounts, seed) {
+    const filtered = candidates.filter((v) => v !== lastVal);
+    const pool = filtered.length ? filtered : candidates;
+    // Prefer least-used item so all 16 worlds & 10 moods appear across a 10-arc comic!
+    pool.sort((a, b) => (usedCounts.get(a) || 0) - (usedCounts.get(b) || 0));
+    const minCount = usedCounts.get(pool[0]) || 0;
+    const leastUsed = pool.filter((v) => (usedCounts.get(v) || 0) === minCount);
+    const chosen = leastUsed[seed % leastUsed.length];
+    usedCounts.set(chosen, (usedCounts.get(chosen) || 0) + 1);
+    return chosen;
+  }
+
+  // Semantic Visual Director: picks setting, mood, camera, pose, prop from commit meaning + anti-repeat state!
+  function directScene(commit, beat, ctx, state) {
+    const text = `${commit.subject || ''} ${(ctx.topFiles || []).join(' ')} ${ctx.worldName || ''}`.toLowerCase();
+    const seed = hashStr((commit.shortHash || '') + text + ctx.panelIndex);
+
+    // 1. Semantic setting candidates based on what the commit is actually about!
+    let settingCandidates = [];
+    if (beat === 'GENESIS_DREAM') settingCandidates = ['rooftop_sunrise', 'blueprint_lab'];
+    else if (beat === 'FINALE_LAUNCH') settingCandidates = ['launch_pad', 'rooftop_sunrise', 'cosmic_space'];
+    else if (beat === 'EMERGENCY_REWIND') settingCandidates = ['time_vortex', 'storm_cliff'];
+    else if (beat === 'THANOS_DELETE') settingCandidates = ['shattered_void', 'volcano_forge'];
+    else if (beat === 'LATE_NIGHT_DELUSION') settingCandidates = ['midnight_desk', 'neon_cyber_alley', 'cosmic_space'];
+    else if (beat === 'BOSS_BUG' || beat === 'TINY_PANIC_FIX') settingCandidates = ['server_bunker', 'storm_cliff', 'neon_cyber_alley', 'volcano_forge'];
+    else if (beat === 'REWRITE_MADNESS') settingCandidates = ['storm_cliff', 'volcano_forge', 'blueprint_lab', 'time_vortex'];
+    else {
+      if (/\b(car|traffic|road|headlight|drive|street|vehicle|ambulance|lane|highway|bus)\b/.test(text)) settingCandidates.push('city_highway');
+      if (/\b(shore|water|ocean|wave|sea|mirror|coast|river|lake|harbor|boat)\b/.test(text)) settingCandidates.push('harbor_ocean');
+      if (/\b(tree|forest|park|leaf|grass|nature|green|wood|garden)\b/.test(text)) settingCandidates.push('forest_trail');
+      if (/\b(space|sky|star|god view|dimension|portal|camera|orbit|fly|planet)\b/.test(text)) settingCandidates.push('cosmic_space');
+      if (/\b(pixel|game|arcade|npc|player|actor|level|score|shift|quest|play|sprite)\b/.test(text)) settingCandidates.push('pixel_arcade');
+      if (/\b(neon|glow|dark|night|glass|shadow|theme|style|css|ui|bar|hud|font|design)\b/.test(text)) settingCandidates.push('neon_cyber_alley', 'blueprint_lab');
+      if (/\b(server|api|chat|socket|auth|db|schema|sync|worker|gateway|network|live)\b/.test(text)) settingCandidates.push('server_bunker', 'command_bridge');
+      if (/\b(perf|fast|engine|build|compile|forge|core|arch|rebind|control)\b/.test(text)) settingCandidates.push('volcano_forge', 'blueprint_lab', 'command_bridge');
+      if (settingCandidates.length < 3) {
+        settingCandidates.push(...ALL_SETTINGS.filter((s) => s !== 'midnight_desk' && s !== 'shattered_void' && s !== 'time_vortex'));
+      }
+    }
+
+    const setting = pickNotLast(settingCandidates, state.lastSetting, state.settingCounts, seed);
+    state.lastSetting = setting;
+
+    // 2. Mood matched to setting/beat but strictly never same as previous panel
+    let moodCandidates = ALL_MOODS;
+    if (setting === 'midnight_desk' || beat === 'LATE_NIGHT_DELUSION') moodCandidates = ['midnight_neon', 'electric_violet', 'acid_cyber'];
+    else if (beat === 'BOSS_BUG' || beat === 'THANOS_DELETE') moodCandidates = ['crimson_alert', 'noir_ink', 'electric_violet', 'sunset_coral'];
+    else if (setting === 'harbor_ocean') moodCandidates = ['ocean_breeze', 'sunset_coral', 'golden_hour'];
+    else if (setting === 'forest_trail') moodCandidates = ['mint_fresh', 'golden_hour', 'amber_workshop'];
+    else if (setting === 'pixel_arcade' || setting === 'neon_cyber_alley') moodCandidates = ['acid_cyber', 'electric_violet', 'sunset_coral'];
+    else if (setting === 'volcano_forge') moodCandidates = ['crimson_alert', 'amber_workshop', 'golden_hour'];
+    const mood = pickNotLast(moodCandidates, state.lastMood, state.moodCounts, seed >>> 3);
+    state.lastMood = mood;
+
+    // 3. Camera Angle varied aggressively (closeups, splits, dutch tilts, low angles!)
+    let camCandidates = ALL_CAMERAS;
+    if (beat === 'BOSS_BUG') camCandidates = ['split_vs', 'dutch_tilt', 'action_leap'];
+    else if (beat === 'TINY_PANIC_FIX') camCandidates = ['closeup', 'dutch_tilt'];
+    else if (beat === 'FINALE_LAUNCH' || beat === 'GENESIS_DREAM') camCandidates = ['wide', 'low_angle'];
+    const camera = pickNotLast(camCandidates, state.lastCamera, state.cameraCounts, seed >>> 6);
+    state.lastCamera = camera;
+
+    // 4. Poses varied across panels
+    let poseCandidates = ALL_POSES;
+    if (beat === 'BOSS_BUG') poseCandidates = ['battle', 'shocked'];
+    else if (beat === 'FINALE_LAUNCH') poseCandidates = ['victory', 'pointing'];
+    else if (beat === 'EMERGENCY_REWIND' || beat === 'TINY_PANIC_FIX') poseCandidates = ['shocked', 'facepalm'];
+    else if (beat === 'GLOW_UP') poseCandidates = ['pointing', 'victory', 'thinking'];
+    else if (beat === 'LATE_NIGHT_DELUSION') poseCandidates = setting === 'midnight_desk' ? ['desk'] : ['thinking', 'facepalm'];
+    const pose = pickNotLast(poseCandidates, state.lastPose, state.poseCounts, seed >>> 9);
+    state.lastPose = pose;
+    const pose2 = ALL_POSES[(seed >>> 11) % ALL_POSES.length];
+
+    // 5. Contextual Prop
+    let prop = 'none';
+    if (beat === 'BOSS_BUG') prop = (seed % 2 === 0) ? 'bug_kaiju' : 'server_fire';
+    else if (beat === 'FINALE_LAUNCH') prop = setting === 'launch_pad' ? 'rocket' : 'trophy_crown';
+    else if (setting === 'city_highway') prop = 'car_headlights';
+    else if (beat === 'EMERGENCY_REWIND') prop = 'giant_clock';
+    else if (beat === 'GLOW_UP' && camera !== 'closeup') prop = 'paint_splatter';
+    else if (setting === 'blueprint_lab' && seed % 2 === 0) prop = 'blueprint_holo';
+    else if (setting === 'cosmic_space' && seed % 2 === 0) prop = 'glitch_portal';
+
+    return { setting, mood, camera, pose, pose2, prop };
+  }
+
+  function createDirectorState() {
+    return {
+      lastSetting: null,
+      lastMood: null,
+      lastCamera: null,
+      lastPose: null,
+      settingCounts: new Map(),
+      moodCounts: new Map(),
+      cameraCounts: new Map(),
+      poseCounts: new Map(),
+      usedTemplates: new Set(),
+      usedActTitles: new Set(),
+    };
+  }
+
+  function craftPanelStory(commit, ctx, usedTemplatesOrState) {
+    const state = usedTemplatesOrState && usedTemplatesOrState.usedTemplates
+      ? usedTemplatesOrState
+      : { ...createDirectorState(), usedTemplates: usedTemplatesOrState || new Set() };
+    const usedTemplates = state.usedTemplates;
     const beat = classifyBeat(commit, ctx);
     const sceneType = BEAT_TO_SCENE[beat] || 'CHAPTER_CLIMAX';
+    const scene = directScene(commit, beat, ctx, state);
     const topic = extractTopic(commit.subject);
     const creator = firstName(commit.author);
     const world = shortWorld(ctx.worldName);
@@ -571,6 +691,7 @@
 
     return {
       sceneType,
+      scene,
       sfx: chosen.sfx,
       badge: chosen.badge,
       narratorBox: chosen.narrator,
@@ -655,6 +776,7 @@
   }
 
   const api = {
+    createDirectorState,
     cleanNick,
     humanizeRepoWorld,
     extractTopic,

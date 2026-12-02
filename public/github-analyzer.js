@@ -64,9 +64,9 @@
     if (!ref) throw new Error('Enter a GitHub repo like "owner/repo" or "https://github.com/owner/repo".');
 
     const headers = { Accept: 'application/vnd.github+json' };
-    const [repoRes, commitsRes] = await Promise.all([
+    const [repoRes, page1Res] = await Promise.all([
       fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}`, { headers }),
-      fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/commits?per_page=100`, { headers }),
+      fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/commits?per_page=100&page=1`, { headers }),
     ]);
 
     if (!repoRes.ok) {
@@ -74,12 +74,28 @@
       if (repoRes.status === 403) throw new Error('GitHub public API rate limit reached (60 req/hr). Try again shortly or run locally.');
       throw new Error(`GitHub API error (${repoRes.status})`);
     }
-    if (!commitsRes.ok) throw new Error(`Could not load commits (${commitsRes.status})`);
+    if (!page1Res.ok) throw new Error(`Could not load commits (${page1Res.status})`);
 
     const repoInfo = await repoRes.json();
-    const rawList = await commitsRes.json();
+    let rawList = await page1Res.json();
     if (!Array.isArray(rawList) || rawList.length === 0) {
       throw new Error('This repository has no commits.');
+    }
+
+    // Paginate up to 500 commits (5 pages × 100) so long repos capture the FULL journey!
+    if (rawList.length === 100) {
+      for (let page = 2; page <= 5; page++) {
+        try {
+          const nextRes = await fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/commits?per_page=100&page=${page}`, { headers });
+          if (!nextRes.ok) break;
+          const chunk = await nextRes.json();
+          if (!Array.isArray(chunk) || chunk.length === 0) break;
+          rawList = rawList.concat(chunk);
+          if (chunk.length < 100) break;
+        } catch {
+          break;
+        }
+      }
     }
 
     // Chronological order (oldest -> newest among fetched window)
@@ -273,8 +289,12 @@
       .slice(0, 3);
 
     const panelByCommit = new Map();
-    const usedTemplates = new Set();
-    const usedActTitles = new Set();
+    const chapterByCommit = new Map();
+    rawChapters.forEach((chCommits, chIdx) => {
+      chCommits.forEach((c) => chapterByCommit.set(c.shortHash, chIdx + 1));
+    });
+
+    const directorState = global.StoryCraft.createDirectorState();
     let globalPanelIdx = 0;
     const castFallbackPaths = characters.map((c) => c.path);
 
@@ -299,7 +319,6 @@
       const panels = picked.map((c, pIdx) => {
         let topFiles = c.files.slice(0, 3).map((f) => f.path);
         if (topFiles.length === 0 && castFallbackPaths.length > 0) {
-          // Rotate real cast characters from the repo so every panel stars authentic files!
           const a = castFallbackPaths[(globalPanelIdx) % castFallbackPaths.length];
           const b = castFallbackPaths[(globalPanelIdx + 1) % castFallbackPaths.length];
           topFiles = b && b !== a ? [a, b] : [a];
@@ -318,7 +337,7 @@
             topFiles,
             panelIndex: globalPanelIdx++,
           },
-          usedTemplates
+          directorState
         );
 
         const pid = `panel-${chNum}-${pIdx + 1}`;
@@ -328,6 +347,7 @@
           id: pid,
           chapterNumber: chNum,
           type: crafted.sceneType,
+          scene: crafted.scene,
           layout: picked.length === 1 || (picked.length === 3 && pIdx === 0) ? 'wide' : 'normal',
           sfx: crafted.sfx,
           badge: crafted.badge,
@@ -349,7 +369,7 @@
         };
       });
 
-      const actMeta = global.StoryCraft.craftActTitle(chIdx, rawChapters.length, chCommits, worldName, usedActTitles);
+      const actMeta = global.StoryCraft.craftActTitle(chIdx, rawChapters.length, chCommits, worldName, directorState.usedActTitles);
       return {
         id: `chapter-${chNum}`,
         number: chNum,
@@ -403,7 +423,7 @@
         isLateNight: c.isLateNight,
         isRelease: c.isRelease,
         isRevert: c.isRevert,
-        chapterNumber: 1,
+        chapterNumber: chapterByCommit.get(c.shortHash) || 1,
         panelId: panelByCommit.get(c.shortHash) || null,
       })),
     };
@@ -448,69 +468,151 @@
     return { content: data?.choices?.[0]?.message?.content || '', modelUsed: data?.model || model };
   }
 
-  async function rewriteStoryInBrowser(story, config) {
-    const digest = {
-      repoName: story.meta.repoName,
-      characters: story.characters.slice(0, 8).map((c) => ({ path: c.path, name: c.basename, role: c.archetype, commits: c.commits, deleted: c.isDeleted })),
-      chapters: story.chapters.map((ch) => ({
-        id: ch.id,
-        panels: ch.panels.map((p) => ({
-          id: p.id, type: p.type, date: p.date, author: p.author, commitMessage: p.rawMessage, added: p.added, deleted: p.deleted,
-          files: (p.featuredFiles || []).map(basename),
-        })),
-      })),
-    };
-    const prompt = `You are a comedy graphic-novel writer (XKCD x Spider-Verse x Arrested Development narrator).
-Rewrite this repo into a genuinely FUNNY, human 3-act comic story (tone: ${config.tone || 'witty indie graphic novel'}).
-STRICT ANTI-SLOP RULES:
-- NEVER write "pushed to main", "refactored the codebase", "tectonic shift", "milestone", "enhanced functionality", "git commit", or file extensions (.tsx/.js/.py) in dialogue!
-- NEVER copy-paste raw commit messages into speech bubbles! Turn them into funny human banter, hubris, 2 AM delusion, panic, and relief!
-- Give the story ONE continuous plot with a running joke that pays off on the final panel!
-- Keep narratorBox <= 12 words (punchy & varied, never repeat templates!), and each speech bubble <= 13 words!
-Return ONLY valid JSON:
-{"issueTitle":"","genre":"","tagline":"","chapters":[{"id":"","title":"","subtitle":""}],"panels":[{"id":"","narratorBox":"","headline":"","sfx":"","dialogue":[{"speaker":"","text":""}],"caption":""}],"characterBios":{"path":""}}
-Repo digest:\n${JSON.stringify(digest)}`;
+  function repairAndParseJson(raw) {
+    let text = String(raw || '').trim();
+    const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fence) text = fence[1].trim();
+    else text = text.replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();
+    const start = text.indexOf('{');
+    if (start === -1) throw new Error('Model returned no JSON object.');
+    text = text.slice(start);
+    try { return JSON.parse(text); } catch {}
+    const noTrailing = text.replace(/,\s*([}\]])/g, '$1');
+    try { return JSON.parse(noTrailing); } catch {}
 
-    const { content, modelUsed } = await callBrowserAi(config, [
-      { role: 'system', content: 'You are a brilliant comedy comic-book writer. Zero corporate or git-log slop. Output strictly valid JSON only.' },
-      { role: 'user', content: prompt },
-    ]);
+    let repaired = noTrailing;
+    let inStr = false, escaped = false, lastSafe = 0;
+    for (let i = 0; i < repaired.length; i++) {
+      const ch = repaired[i];
+      if (inStr) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inStr = false;
+      } else {
+        if (ch === '"') inStr = true;
+        else if (ch === '}' || ch === ']') lastSafe = i;
+        else if (ch === ',') lastSafe = i - 1;
+      }
+    }
+    if (inStr) repaired = repaired.slice(0, lastSafe + 1);
+    repaired = repaired.replace(/[,:\s]+$/, '');
+    const stack = [];
+    inStr = false; escaped = false;
+    for (let i = 0; i < repaired.length; i++) {
+      const ch = repaired[i];
+      if (inStr) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inStr = false;
+      } else {
+        if (ch === '"') inStr = true;
+        else if (ch === '{') stack.push('}');
+        else if (ch === '[') stack.push(']');
+        else if (ch === '}' || ch === ']') stack.pop();
+      }
+    }
+    if (inStr) repaired += '"';
+    repaired = repaired.replace(/,\s*([}\]])/g, '$1');
+    while (stack.length) repaired += stack.pop();
+    return JSON.parse(repaired);
+  }
 
-    const cleaned = content.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
-    const sIdx = cleaned.indexOf('{');
-    const eIdx = cleaned.lastIndexOf('}');
-    const script = JSON.parse(cleaned.slice(sIdx, eIdx + 1));
-
+  async function rewriteStoryInBrowser(story, config, onProgress) {
     const out = JSON.parse(JSON.stringify(story));
-    if (script.issueTitle) out.meta.issueTitle = String(script.issueTitle).slice(0, 80);
-    if (script.genre) out.meta.genre = String(script.genre).toUpperCase().slice(0, 32);
-    if (script.tagline) out.meta.tagline = String(script.tagline).slice(0, 200);
-    out.meta.aiScripted = true;
-    out.meta.aiModel = modelUsed;
-    out.meta.aiProvider = config.provider === 'openrouter' ? 'OpenRouter (:free)' : config.provider;
+    const commitsByCh = new Map();
+    for (const t of story.timeline || []) {
+      const k = t.chapterNumber || 1;
+      if (!commitsByCh.has(k)) commitsByCh.set(k, []);
+      commitsByCh.get(k).push(`${t.date}: ${t.subject}`);
+    }
 
-    const chMap = new Map((script.chapters || []).map((c) => [c.id, c]));
-    const pnlMap = new Map((script.panels || []).map((p) => [p.id, p]));
-    for (const ch of out.chapters) {
-      const ac = chMap.get(ch.id);
-      if (ac?.title) ch.title = ac.title;
-      if (ac?.subtitle) ch.subtitle = ac.subtitle;
-      for (const p of ch.panels) {
-        const ap = pnlMap.get(p.id);
-        if (!ap) continue;
-        if (ap.narratorBox) p.narratorBox = ap.narratorBox;
-        if (ap.headline) p.headline = ap.headline;
-        if (ap.sfx) p.sfx = String(ap.sfx).toUpperCase().slice(0, 14);
-        if (ap.caption) p.caption = ap.caption;
-        if (Array.isArray(ap.dialogue) && ap.dialogue.length) p.dialogue = ap.dialogue.slice(0, 2);
+    const BATCH = 3;
+    const total = out.chapters.length;
+    let storySoFar = '';
+    let runningJoke = '';
+    let lastModel = config.model || 'openrouter/free';
+
+    const cat = global.ComicEngine?.CATALOG || {};
+    const sysPrompt = `You are BOTH a Comedy Graphic-Novel Writer (XKCD x Spider-Verse x Arrested Development narrator) AND a Comic Art Director.
+Tone: ${config.tone || 'witty indie graphic novel'}.
+STRICT RULES:
+- ZERO git/tech slop: NEVER write "pushed to main", "refactored the codebase", "tectonic shift", "milestone", "enhanced functionality", or file extensions (.tsx/.js/.glb) in dialogue!
+- Translate real commits into human comedy, banter, ambition, 2 AM delusion, panic, and triumph with ONE continuous story and a running joke!
+- Keep narratorBox <= 44 chars, each dialogue line <= 12 words, caption <= 18 words.
+- Direct EVERY panel with a unique "scene" (NEVER repeat setting, mood, or camera on consecutive panels!):
+  setting: ${(cat.settings || []).join(', ')}
+  mood: ${(cat.moods || []).join(', ')}
+  camera: ${(cat.cameras || []).join(', ')}
+  pose/pose2: ${(cat.poses || []).join(', ')}
+  prop: ${(cat.props || []).join(', ')}
+Output strictly valid JSON only.`;
+
+    for (let s = 0; s < total; s += BATCH) {
+      const batch = out.chapters.slice(s, s + BATCH);
+      const isFirst = s === 0;
+      if (onProgress) onProgress(`✨ Directing Arcs ${s + 1}–${Math.min(total, s + BATCH)} of ${total}...`);
+
+      const digest = {
+        repoName: story.meta.repoName,
+        ...(storySoFar ? { storySoFar, runningJoke } : {}),
+        arcs: batch.map((ch) => ({
+          id: ch.id,
+          arcNumber: ch.number,
+          allCommitsInArc: (commitsByCh.get(ch.number) || []).slice(0, 25),
+          panels: ch.panels.map((p) => ({
+            id: p.id, date: p.date, hour: p.hour, author: p.author, commitMessage: p.rawMessage, added: p.added, deleted: p.deleted,
+            files: (p.featuredFiles || []).map(basename),
+          })),
+        })),
+      };
+
+      const schema = isFirst
+        ? '{"issueTitle":"","genre":"","tagline":"","runningJoke":"","storySoFar":"","chapters":[{"id":"","title":"","subtitle":""}],"panels":[{"id":"","narratorBox":"","headline":"","sfx":"","dialogue":[{"speaker":"","text":""}],"caption":"","scene":{"setting":"","mood":"","camera":"","pose":"","pose2":"","prop":""}}],"characterBios":{"path":""}}'
+        : '{"storySoFar":"","chapters":[{"id":"","title":"","subtitle":""}],"panels":[{"id":"","narratorBox":"","headline":"","sfx":"","dialogue":[{"speaker":"","text":""}],"caption":"","scene":{"setting":"","mood":"","camera":"","pose":"","pose2":"","prop":""}}]}';
+
+      const { content, modelUsed } = await callBrowserAi(config, [
+        { role: 'system', content: sysPrompt },
+        { role: 'user', content: `Script Arcs ${s + 1}-${Math.min(total, s + BATCH)} of ${total}. Return ONLY valid JSON matching ${schema}\nContext:\n${JSON.stringify(digest)}` },
+      ], 3400);
+      lastModel = modelUsed;
+
+      const script = repairAndParseJson(content);
+      if (isFirst) {
+        if (script.issueTitle) out.meta.issueTitle = String(script.issueTitle).slice(0, 80);
+        if (script.genre) out.meta.genre = String(script.genre).toUpperCase().slice(0, 32);
+        if (script.tagline) out.meta.tagline = String(script.tagline).slice(0, 200);
+        if (script.runningJoke) runningJoke = String(script.runningJoke).slice(0, 180);
+        if (script.characterBios) {
+          for (const c of out.characters) {
+            const b = script.characterBios[c.path] || script.characterBios[c.basename];
+            if (b) c.bio = b;
+          }
+        }
+      }
+      if (script.storySoFar) storySoFar = String(script.storySoFar).slice(0, 320);
+
+      const chMap = new Map((script.chapters || []).map((c) => [c.id, c]));
+      const pnlMap = new Map((script.panels || []).map((p) => [p.id, p]));
+      for (const ch of batch) {
+        const ac = chMap.get(ch.id);
+        if (ac?.title) ch.title = ac.title;
+        if (ac?.subtitle) ch.subtitle = ac.subtitle;
+        for (const p of ch.panels) {
+          const ap = pnlMap.get(p.id);
+          if (!ap) continue;
+          if (ap.narratorBox) p.narratorBox = ap.narratorBox;
+          if (ap.headline) p.headline = ap.headline;
+          if (ap.sfx) p.sfx = String(ap.sfx).toUpperCase().slice(0, 14);
+          if (ap.caption) p.caption = ap.caption;
+          if (Array.isArray(ap.dialogue) && ap.dialogue.length) p.dialogue = ap.dialogue.slice(0, 2);
+          if (ap.scene && typeof ap.scene === 'object') p.scene = { ...p.scene, ...ap.scene };
+        }
       }
     }
-    if (script.characterBios) {
-      for (const c of out.characters) {
-        const b = script.characterBios[c.path] || script.characterBios[c.basename];
-        if (b) c.bio = b;
-      }
-    }
+
+    out.meta.aiScripted = true;
+    out.meta.aiModel = lastModel;
+    out.meta.aiProvider = config.provider === 'openrouter' ? 'OpenRouter (:free)' : config.provider;
     return out;
   }
 

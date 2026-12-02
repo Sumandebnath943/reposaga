@@ -6,7 +6,7 @@ import fs from 'node:fs';
 const require = createRequire(import.meta.url);
 const StoryCraft = require('../public/story-craft.js');
 
-const MAX_COMMITS = 1200;
+const MAX_COMMITS = 3000;
 
 function hashString(str) {
   let h = 2166136261;
@@ -323,6 +323,7 @@ function selectChapterPanels(chapterCommits, chapterNumber, totalChapters, avgCh
       id: `panel-${chapterNumber}-${panels.length + 1}`,
       chapterNumber,
       type: crafted.sceneType,
+      scene: crafted.scene,
       layout,
       sfx: crafted.sfx,
       badge: crafted.badge,
@@ -602,12 +603,11 @@ export function analyzeRepository(inputPath) {
 
   // Build chapters & comic panels
   const panelByCommit = new Map();
-  const usedTemplates = new Set();
-  const usedActTitles = new Set();
+  const directorState = StoryCraft.createDirectorState();
   const chapters = rawChapters.map((ch, idx) => {
     const chNum = idx + 1;
-    const actMeta = StoryCraft.craftActTitle(idx, rawChapters.length, ch.commits, worldName, usedActTitles);
-    const panels = selectChapterPanels(ch.commits, chNum, rawChapters.length, avgChurn, worldName, usedTemplates);
+    const actMeta = StoryCraft.craftActTitle(idx, rawChapters.length, ch.commits, worldName, directorState.usedActTitles);
+    const panels = selectChapterPanels(ch.commits, chNum, rawChapters.length, avgChurn, worldName, directorState);
     for (const p of panels) {
       panelByCommit.set(p.commitHash, p.id);
     }

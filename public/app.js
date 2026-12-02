@@ -1,14 +1,14 @@
-// RepoSaga Controller — Works seamlessly on Local Node Server, GitHub Pages (Static), & Standalone HTML Exports
+// RepoSaga v3 Controller — Interactive Page-Turner Comic Book Reader + Reliable Chunked AI Director
 
 (function () {
   const AI_STORAGE_KEY = 'reposaga_ai_config_v1';
 
   let currentStory = null;
+  let charMap = new Map();
+  let currentPage = 0; // 0 = Cover Page, 1..N = Story Arc Pages
   let isLocalServer = false;
   let envKeys = { openrouter: false, cloudflare: false };
   let playTimer = null;
-  let playIndex = -1;
-  let flatPanels = [];
 
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -24,11 +24,7 @@
   function showStatus(msg, variant = '') {
     const el = $('#statusBanner');
     if (!el) return;
-    if (!msg) {
-      el.className = 'status-banner';
-      el.textContent = '';
-      return;
-    }
+    if (!msg) { el.className = 'status-banner'; el.textContent = ''; return; }
     el.className = `status-banner visible ${variant}`;
     el.textContent = msg;
   }
@@ -44,90 +40,188 @@
     }
   }
 
-  function renderStory(story) {
-    stopPlayback();
-    currentStory = story;
-    flatPanels = [];
+  function totalPages() {
+    return 1 + ((currentStory?.chapters || []).length);
+  }
 
-    const charMap = new Map();
-    (story.characters || []).forEach((c) => charMap.set(c.path, c));
+  function goToPage(pageIndex, direction = 'next') {
+    if (!currentStory) return;
+    const maxPage = totalPages() - 1;
+    const clamped = Math.max(0, Math.min(maxPage, pageIndex));
+    currentPage = clamped;
+    renderActivePage(direction);
+    renderPageControls();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
-    // Minimal Issue Header
-    $('#coverGenre').textContent = story.meta.genre || 'CODE CHRONICLE';
-    const aiBadge = $('#aiScriptBadge');
-    if (aiBadge) {
-      aiBadge.style.display = story.meta.aiScripted ? 'inline-block' : 'none';
-      if (story.meta.aiScripted) aiBadge.textContent = `✨ AI · ${story.meta.aiModel || story.meta.aiProvider || 'Scripted'}`;
+  function renderActivePage(direction = 'next') {
+    const slot = $('#activePageSlot');
+    if (!slot || !currentStory) return;
+
+    const animClass = direction === 'prev' ? 'flip-prev' : direction === 'next' ? 'flip-next' : '';
+
+    // Page 0: Illustrated Comic Book Cover!
+    if (currentPage === 0) {
+      const m = currentStory.meta || {};
+      const arcCount = (currentStory.chapters || []).length;
+      slot.innerHTML = `
+        <section class="comic-sheet cover-sheet ${animClass}">
+          <div class="cover-top-strip">
+            <div class="cover-corner">
+              <div style="font-size:1.15rem;">ISSUE #1</div>
+              <div style="font-family:var(--font-mono);font-size:0.68rem;">${arcCount} ARCS</div>
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div style="font-family:var(--font-mono);font-size:0.74rem;color:var(--muted);margin-bottom:3px;">
+                ${esc(m.repoName || '')} · ${esc(m.dateStart || '')} → ${esc(m.dateEnd || '')}
+              </div>
+              <h1 class="cover-heading">${esc(m.issueTitle || m.repoName || 'REPOSAGA')}</h1>
+            </div>
+          </div>
+
+          <div class="cover-splash-frame">
+            ${window.ComicEngine.renderCoverTeamArt(currentStory.characters || [], m.issueTitle || m.repoName)}
+          </div>
+
+          <div class="cover-footer">
+            <p class="cover-blurb">${esc(m.tagline || '')}</p>
+            <button type="button" class="btn btn-primary" id="openComicCoverBtn" style="padding:10px 18px;font-size:0.9rem;">
+              Open Page 1 →
+            </button>
+          </div>
+        </section>
+      `;
+      $('#openComicCoverBtn')?.addEventListener('click', () => goToPage(1, 'next'));
+      return;
     }
-    $('#issueStatsLine').textContent =
-      `${(story.meta.totalCommits || 0).toLocaleString()} commits · ${story.meta.totalAuthors || 1} author${story.meta.totalAuthors === 1 ? '' : 's'} · +${(story.meta.totalAdded || 0).toLocaleString()} / -${(story.meta.totalDeleted || 0).toLocaleString()} · ${story.meta.dateStart || ''} → ${story.meta.dateEnd || ''}`;
-    $('#coverTitle').textContent = story.meta.issueTitle || story.meta.repoName || 'Untitled Repo';
-    $('#coverTagline').textContent = story.meta.tagline || '';
 
-    // Slim Timeline
-    renderTimeline(story);
+    // Pages 1..N: Printed Comic Book Arc Page with Varied Panel Layouts!
+    const chIdx = currentPage - 1;
+    const ch = currentStory.chapters[chIdx];
+    if (!ch) return;
 
-    // Clean Arc Jump Bar (for 4+ arcs)
-    const arcNav = $('#arcNav');
-    if (arcNav) {
-      const chs = story.chapters || [];
-      if (chs.length >= 4) {
-        arcNav.style.display = 'flex';
-        arcNav.innerHTML = chs
-          .map((ch, i) => `<a class="arc-pill" href="#${esc(ch.id)}" title="${esc(ch.title)}">Arc ${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][i] || i + 1}</a>`)
-          .join('');
+    const isLastPage = chIdx === currentStory.chapters.length - 1;
+    const pageNum = String(chIdx + 1).padStart(2, '0');
+    const totalArcPages = String(currentStory.chapters.length).padStart(2, '0');
+
+    // Vary comic grid layout across pages so every flip feels visually fresh!
+    const panels = ch.panels || [];
+    let gridClass = 'comic-grid';
+    let orderedPanels = panels.map((p) => ({ ...p }));
+
+    if (orderedPanels.length === 2) {
+      orderedPanels[0].layout = 'normal';
+      orderedPanels[1].layout = 'normal';
+      gridClass += chIdx % 3 === 1 ? ' layout-asym-lr' : chIdx % 3 === 2 ? ' layout-asym-rl' : '';
+    } else if (orderedPanels.length === 3) {
+      // Alternate between Wide Top Splash (even pages) and Wide Bottom Climax (odd pages)!
+      if (chIdx % 2 === 1) {
+        orderedPanels[0].layout = 'normal';
+        orderedPanels[1].layout = 'normal';
+        orderedPanels[2].layout = 'wide';
       } else {
-        arcNav.style.display = 'none';
-        arcNav.innerHTML = '';
+        orderedPanels[0].layout = 'wide';
+        orderedPanels[1].layout = 'normal';
+        orderedPanels[2].layout = 'normal';
       }
+    } else if (orderedPanels.length === 1) {
+      orderedPanels[0].layout = 'wide';
     }
 
-    // Printed Comic Book Pages
-    const chaptersEl = $('#chaptersContainer');
-    chaptersEl.innerHTML = (story.chapters || [])
-      .map((ch, idx) => {
-        const pageNum = String(idx + 1).padStart(2, '0');
-        const panelsHtml = (ch.panels || [])
-          .map((p) => {
-            flatPanels.push(p);
-            const svg = window.ComicEngine.renderComicPanelArt(p, charMap);
-            return `
-              <article class="comic-panel ${p.layout === 'wide' ? 'wide' : ''}" id="${esc(p.id)}" data-panel-id="${esc(p.id)}">
-                <div class="panel-art-wrap">${svg}</div>
-                <div class="panel-strip">
-                  <p class="panel-narration">${esc(p.caption)}</p>
-                  <span class="panel-meta">
-                    #${esc(p.commitHash)} · <span class="diff-add">+${(p.added || 0).toLocaleString()}</span> <span class="diff-del">-${(p.deleted || 0).toLocaleString()}</span>
-                  </span>
-                </div>
-              </article>
-            `;
-          })
-          .join('');
-
-        const isLastPage = idx === (story.chapters || []).length - 1;
+    const panelsHtml = orderedPanels
+      .map((p) => {
+        const svg = window.ComicEngine.renderComicPanelArt(p, charMap);
         return `
-          <section class="comic-page" id="${esc(ch.id)}">
-            <header class="page-header">
-              <h2>${esc(ch.title)}</h2>
-              <span class="page-folio">PAGE ${pageNum}</span>
-            </header>
-            <div class="comic-grid">${panelsHtml}</div>
-            ${isLastPage ? `<div class="cliffhanger-stamp">TO BE CONTINUED... NEXT TIME SOMEBODY OPENS THE EDITOR AT 2 AM</div>` : ''}
-          </section>
+          <article class="comic-panel ${p.layout === 'wide' ? 'wide' : ''}" data-panel-id="${esc(p.id)}">
+            <div class="panel-art-wrap">${svg}</div>
+            <div class="panel-strip">
+              <p class="panel-narration">${esc(p.caption)}</p>
+              <span class="panel-meta">
+                #${esc(p.commitHash)}${(p.added || p.deleted) ? ` · <span class="diff-add">+${p.added}</span> <span class="diff-del">-${p.deleted}</span>` : ''}
+              </span>
+            </div>
+          </article>
         `;
       })
       .join('');
 
+    slot.innerHTML = `
+      <section class="comic-sheet ${animClass}">
+        <header class="page-header">
+          <div>
+            <h2>${esc(ch.title)}</h2>
+            ${ch.subtitle ? `<p class="page-sub">${esc(ch.subtitle)}</p>` : ''}
+          </div>
+          <span class="page-folio">PAGE ${pageNum} / ${totalArcPages}</span>
+        </header>
+        <div class="${gridClass}">${panelsHtml}</div>
+        ${isLastPage ? `<div class="cliffhanger-stamp">TO BE CONTINUED... NEXT TIME SOMEBODY OPENS THE EDITOR AT 2 AM</div>` : ''}
+      </section>
+    `;
+
     $$('.comic-panel').forEach((node) => {
       node.addEventListener('click', () => {
         const pid = node.getAttribute('data-panel-id');
-        const panel = flatPanels.find((p) => p.id === pid);
-        if (panel) openInspector(panel, charMap);
+        const panel = ch.panels.find((p) => p.id === pid);
+        if (panel) openInspector(panel);
       });
     });
+  }
 
-    // Cast & Duos
+  function renderPageControls() {
+    const maxPage = totalPages() - 1;
+    const atStart = currentPage <= 0;
+    const atEnd = currentPage >= maxPage;
+
+    $('#prevPageBtn').disabled = atStart;
+    $('#prevPageEdge').disabled = atStart;
+    $('#nextPageBtn').disabled = atEnd;
+    $('#nextPageEdge').disabled = atEnd;
+
+    $('#nextPageBtn').textContent = currentPage === 0 ? 'Open Comic →' : atEnd ? 'The End' : 'Next Page →';
+
+    const dotsEl = $('#pageDots');
+    if (dotsEl) {
+      const buttons = [];
+      buttons.push(`<button type="button" class="page-dot ${currentPage === 0 ? 'active' : ''}" data-page="0">Cover</button>`);
+      (currentStory.chapters || []).forEach((ch, idx) => {
+        const p = idx + 1;
+        buttons.push(`<button type="button" class="page-dot ${currentPage === p ? 'active' : ''}" data-page="${p}" title="${esc(ch.title)}">${p}</button>`);
+      });
+      dotsEl.innerHTML = buttons.join('');
+      $$('.page-dot').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = Number(btn.getAttribute('data-page'));
+          goToPage(target, target >= currentPage ? 'next' : 'prev');
+        });
+      });
+    }
+  }
+
+  function renderStory(story, keepPage = false) {
+    stopPlayback();
+    currentStory = story;
+    charMap = new Map();
+    (story.characters || []).forEach((c) => charMap.set(c.path, c));
+
+    // Sub-bar metadata
+    $('#coverGenre').textContent = story.meta.genre || 'COMIC CHRONICLE';
+    const aiBadge = $('#aiScriptBadge');
+    if (aiBadge) {
+      aiBadge.style.display = story.meta.aiScripted ? 'inline-block' : 'none';
+      if (story.meta.aiScripted) aiBadge.textContent = `✨ AI · ${story.meta.aiModel || story.meta.aiProvider || 'Directed'}`;
+    }
+    const chLen = (story.chapters || []).length;
+    $('#issueStatsLine').textContent =
+      `${story.meta.repoName} · ${chLen} arc${chLen === 1 ? '' : 's'} · ${(story.meta.totalCommits || 0).toLocaleString()} commits`;
+
+    if (!keepPage) currentPage = 0;
+    else currentPage = Math.min(currentPage, totalPages() - 1);
+
+    renderActivePage('');
+    renderPageControls();
+
+    // Cast & Duos tab
     $('#charactersGrid').innerHTML = (story.characters || [])
       .map((c) => {
         const traits = (c.traits || []).map((t) => `<span class="trait-badge">${esc(t)}</span>`).join('');
@@ -186,87 +280,44 @@
       .join('');
   }
 
-  function renderTimeline(story) {
-    const barsEl = $('#timelineBars');
-    const readout = $('#timelineReadout');
-    const items = story.timeline || [];
-    const maxChurn = Math.max(10, ...items.map((i) => i.churn || 1));
-
-    barsEl.innerHTML = items
-      .map((item, idx) => {
-        const hPct = Math.max(20, Math.round((Math.sqrt(item.churn || 1) / Math.sqrt(maxChurn)) * 100));
-        const cls = ['t-bar'];
-        if (item.isFix) cls.push('fix');
-        else if (item.isLateNight) cls.push('night');
-        else if (item.isRelease) cls.push('release');
-        else if (item.panelId) cls.push('has-panel');
-        return `<div class="${cls.join(' ')}" style="height:${hPct}%" data-idx="${idx}" title="${esc(item.date)} — ${esc(item.subject)}"></div>`;
-      })
-      .join('');
-
-    const showItem = (item) => {
-      if (!item) return;
-      readout.textContent = `#${item.hash} · ${item.date} · ${item.subject}`;
-    };
-    if (items[0]) showItem(items[0]);
-
-    $$('.t-bar').forEach((bar) => {
-      bar.addEventListener('mouseenter', () => showItem(items[Number(bar.getAttribute('data-idx'))]));
-      bar.addEventListener('click', () => {
-        const item = items[Number(bar.getAttribute('data-idx'))];
-        showItem(item);
-        $$('.t-bar').forEach((b) => b.classList.remove('active'));
-        bar.classList.add('active');
-        if (item.panelId) {
-          switchTab('comic');
-          focusPanel(item.panelId);
-        }
-      });
-    });
-  }
-
-  function focusPanel(panelId) {
-    $$('.comic-panel.spotlight').forEach((el) => el.classList.remove('spotlight'));
-    const target = document.getElementById(panelId);
-    if (!target) return;
-    target.classList.add('spotlight');
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
-
   function stopPlayback() {
     if (playTimer) { clearInterval(playTimer); playTimer = null; }
     const btn = $('#playStoryBtn');
-    if (btn) btn.textContent = '▶ Play';
+    if (btn) btn.textContent = '▶ Auto-Flip';
   }
 
   function togglePlayback() {
     if (playTimer) { stopPlayback(); return; }
-    if (!flatPanels.length) return;
+    if (!currentStory) return;
     switchTab('comic');
-    playIndex = 0;
     $('#playStoryBtn').textContent = '⏹ Stop';
-    focusPanel(flatPanels[0].id);
+    if (currentPage >= totalPages() - 1) goToPage(0, 'prev');
+    else goToPage(currentPage + 1, 'next');
+
     playTimer = setInterval(() => {
-      playIndex += 1;
-      if (playIndex >= flatPanels.length) { stopPlayback(); return; }
-      focusPanel(flatPanels[playIndex].id);
-    }, 3000);
+      if (currentPage >= totalPages() - 1) {
+        stopPlayback();
+        return;
+      }
+      goToPage(currentPage + 1, 'next');
+    }, 4200);
   }
 
-  function openInspector(panel, charMap) {
-    $('#modalTitle').textContent = `${panel.badge} — ${panel.headline}`;
+  function openInspector(panel) {
+    $('#modalTitle').textContent = `${panel.badge || 'SCENE'} — ${panel.headline || ''}`;
     const filesList = (panel.featuredFiles || []).map((fp) => `<li><code>${esc(fp)}</code></li>`).join('');
+    const sc = panel.scene || {};
     $('#modalBody').innerHTML = `
-      <div style="border:2.5px solid var(--ink);margin-bottom:14px;overflow:hidden;">
+      <div style="border:2.5px solid var(--ink);margin-bottom:12px;overflow:hidden;">
         ${window.ComicEngine.renderComicPanelArt({ ...panel, layout: 'wide' }, charMap)}
       </div>
-      <p style="font-size:0.95rem;margin-top:0">${esc(panel.caption)}</p>
-      <div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-family:var(--font-mono);font-size:0.8rem;margin-bottom:10px;">
+      <p style="font-size:0.94rem;margin-top:0;font-weight:600;">${esc(panel.caption)}</p>
+      <div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-family:var(--font-mono);font-size:0.79rem;margin-bottom:10px;">
         <div><strong>Commit:</strong> ${esc(panel.commitHash)} · ${esc(panel.author)} · ${esc(panel.date)}</div>
-        <div style="margin-top:4px;"><strong>Message:</strong> ${esc(panel.rawMessage)}</div>
-        <div style="margin-top:4px;"><strong>Diff:</strong> <span class="diff-add">+${panel.added}</span> / <span class="diff-del">-${panel.deleted}</span> (${panel.filesChanged} file${panel.filesChanged === 1 ? '' : 's'})</div>
+        <div style="margin-top:4px;"><strong>Raw Commit:</strong> ${esc(panel.rawMessage)}</div>
+        ${sc.setting ? `<div style="margin-top:4px;"><strong>Scene Spec:</strong> ${esc(sc.setting)} · ${esc(sc.mood)} · ${esc(sc.camera)} · ${esc(sc.pose)}${sc.prop && sc.prop !== 'none' ? ` · ${esc(sc.prop)}` : ''}</div>` : ''}
       </div>
-      ${filesList ? `<div style="font-size:0.82rem;"><strong>Files:</strong><ul style="margin:4px 0 0;padding-left:18px">${filesList}</ul></div>` : ''}
+      ${filesList ? `<div style="font-size:0.81rem;"><strong>Starring Files:</strong><ul style="margin:4px 0 0;padding-left:18px">${filesList}</ul></div>` : ''}
     `;
     $('#inspectorModal').classList.add('open');
   }
@@ -277,7 +328,7 @@
   }
 
   // ======================================================
-  // AI WRITER MODAL (works via local .env OR browser OpenRouter on GitHub Pages)
+  // AI DIRECTOR MODAL
   // ======================================================
   const PROVIDER_UI = {
     openrouter: { defaultModel: 'openrouter/free', showAccount: false, showBaseUrl: false, showKey: true, keyHint: 'Free key at openrouter.ai/keys. Leave blank locally if set in .env.', modelHint: 'openrouter/free, meta-llama/llama-3.3-70b-instruct:free, qwen/qwen3-coder:free' },
@@ -357,22 +408,27 @@
     if (!currentStory) return;
     const cfg = readAiFormConfig();
     saveAiConfig(cfg);
-    setAiFeedback('✨ Scripting your comic from real commit history...');
+    const totalArcs = (currentStory.chapters || []).length;
+    setAiFeedback(`✨ Directing ${totalArcs} arcs in reliable batches (takes ~15–35s for a full 10-arc epic)...`);
     $('#aiRewriteBtn').disabled = true;
     try {
       let enhanced;
       if (isLocalServer) {
-        const res = await fetch('/api/ai/rewrite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ story: currentStory, config: cfg }) });
+        const res = await fetch('/api/ai/rewrite', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ story: currentStory, config: cfg }),
+        });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'AI scripting failed');
         enhanced = data;
       } else {
-        enhanced = await window.GitHubComicBridge.rewriteStoryInBrowser(currentStory, cfg);
+        enhanced = await window.GitHubComicBridge.rewriteStoryInBrowser(currentStory, cfg, (msg) => setAiFeedback(msg));
       }
-      renderStory(enhanced);
+      renderStory(enhanced, true);
       $('#aiModal').classList.remove('open');
-      showStatus(`✨ Comic scripted by ${enhanced.meta.aiModel || enhanced.meta.aiProvider}`, 'ok');
-      setTimeout(() => showStatus(''), 4500);
+      showStatus(`✨ All ${totalArcs} arcs freshly scripted & visually directed by ${enhanced.meta.aiModel || enhanced.meta.aiProvider}!`, 'ok');
+      setTimeout(() => showStatus(''), 5500);
     } catch (err) {
       setAiFeedback(`✗ ${err.message}`, true);
     } finally {
@@ -380,15 +436,14 @@
     }
   }
 
-  // Analyze either GitHub "owner/repo" OR local directory path
   async function analyzeRepoInput(rawInput) {
     const trimmed = (rawInput || '').trim();
     if (!trimmed) {
-      showStatus('Enter a GitHub repo (e.g. vitejs/vite) or a local Git folder path.', 'err');
+      showStatus('Enter a GitHub repo (e.g. Sumandebnath943/pixelville-next-dimension) or a local Git folder path.', 'err');
       return;
     }
     $('#generateBtn').disabled = true;
-    showStatus(`Reading repository history for ${trimmed}...`);
+    showStatus(`Reading full repository history for ${trimmed}...`);
     try {
       const ghRef = window.GitHubComicBridge.parseGitHubRef(trimmed);
       let story;
@@ -402,7 +457,7 @@
       } else {
         throw new Error('On GitHub Pages, paste a public GitHub repo like "owner/repo" (or run RepoSaga locally for local folders).');
       }
-      renderStory(story);
+      renderStory(story, false);
       showStatus('');
     } catch (err) {
       showStatus(err.message, 'err');
@@ -421,7 +476,6 @@
         if (!res.ok) throw new Error('Export failed');
         html = await res.text();
       } else {
-        // Static GitHub Pages export: snapshot current rendered comic cleanly!
         const [cssText, engineText, craftText, ghText, appText] = await Promise.all([
           fetch('./styles.css').then((r) => r.text()),
           fetch('./comic-engine.js').then((r) => r.text()),
@@ -453,19 +507,36 @@
     $('#themeSelect')?.addEventListener('change', (e) => document.documentElement.setAttribute('data-theme', e.target.value));
     $('#playStoryBtn')?.addEventListener('click', togglePlayback);
 
+    // Page-turner navigation buttons + Arrow Keys!
+    $('#prevPageBtn')?.addEventListener('click', () => goToPage(currentPage - 1, 'prev'));
+    $('#prevPageEdge')?.addEventListener('click', () => goToPage(currentPage - 1, 'prev'));
+    $('#nextPageBtn')?.addEventListener('click', () => goToPage(currentPage + 1, 'next'));
+    $('#nextPageEdge')?.addEventListener('click', () => goToPage(currentPage + 1, 'next'));
+
+    document.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      if ($('#aiModal')?.classList.contains('open') || $('#inspectorModal')?.classList.contains('open')) {
+        if (e.key === 'Escape') {
+          $('#aiModal')?.classList.remove('open');
+          $('#inspectorModal')?.classList.remove('open');
+        }
+        return;
+      }
+      if (e.key === 'ArrowRight') { e.preventDefault(); goToPage(currentPage + 1, 'next'); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); goToPage(currentPage - 1, 'prev'); }
+    });
+
     $('#modalCloseBtn')?.addEventListener('click', () => $('#inspectorModal').classList.remove('open'));
     $('#inspectorModal')?.addEventListener('click', (e) => { if (e.target.id === 'inspectorModal') $('#inspectorModal').classList.remove('open'); });
 
-    // Embedded offline export mode
     if (window.__REPOSAGA_EMBEDDED_STORY__) {
       $('#repoForm')?.remove();
       $('#aiDrawerBtn')?.remove();
       $('#exportBtn')?.remove();
-      renderStory(window.__REPOSAGA_EMBEDDED_STORY__);
+      renderStory(window.__REPOSAGA_EMBEDDED_STORY__, false);
       return;
     }
 
-    // Load saved AI config
     const saved = loadSavedAiConfig();
     if (saved.provider) $('#aiProviderSelect').value = saved.provider;
     syncAiProviderFields(false);
@@ -501,7 +572,7 @@
     $('#brandReset')?.addEventListener('click', (e) => {
       e.preventDefault();
       $('#repoPathInput').value = '';
-      renderStory(window.GitHubComicBridge.getStaticDemoStory());
+      renderStory(window.GitHubComicBridge.getStaticDemoStory(), false);
     });
 
     // Detect Local Node Server vs Static GitHub Pages
@@ -514,24 +585,26 @@
           envKeys = info.envKeys || envKeys;
         }
         updateAiDot();
-        renderStory(await initRes.json());
+        const urlRepo = new URLSearchParams(window.location.search).get('repo');
+        if (urlRepo) {
+          $('#repoPathInput').value = urlRepo;
+          analyzeRepoInput(urlRepo);
+        } else {
+          renderStory(await initRes.json(), false);
+        }
         return;
       }
-    } catch {
-      // Static GitHub Pages mode
-    }
+    } catch {}
 
     isLocalServer = false;
     updateAiDot();
-    $('#repoPathInput').placeholder = 'Paste a public GitHub repo (e.g. vitejs/vite or Sumandebnath943/reposaga)';
-
-    // Support ?repo=owner/repo query parameter on GitHub Pages!
+    $('#repoPathInput').placeholder = 'Paste any public GitHub repo (e.g. Sumandebnath943/pixelville-next-dimension)';
     const urlRepo = new URLSearchParams(window.location.search).get('repo');
     if (urlRepo) {
       $('#repoPathInput').value = urlRepo;
       analyzeRepoInput(urlRepo);
     } else {
-      renderStory(window.GitHubComicBridge.getStaticDemoStory());
+      renderStory(window.GitHubComicBridge.getStaticDemoStory(), false);
     }
   }
 
