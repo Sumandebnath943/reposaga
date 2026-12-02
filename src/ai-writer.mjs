@@ -1,17 +1,12 @@
-// RepoSaga v3 — Reliable Chunked AI Comic Writer & Visual Director
-// Supports OpenRouter (:free), Cloudflare Workers AI, Local Ollama, Custom OpenAI-Compatible.
-// Uses sequential contextual batching (3-4 arcs/call) + bulletproof JSON repair + auto-retry.
+// RepoSaga v5 — Ensemble Comedy Showrunner & Wally Wood Visual Director
+// Supports OpenRouter (:free live discovery), Cloudflare Workers AI, Local Ollama, Custom OpenAI-Compatible.
+// Scripts one 5-panel comedic arc page at a time (~5–12s) with zero timeouts and bulletproof JSON repair.
 
 export const AI_PROVIDERS = {
   openrouter: {
     name: 'OpenRouter (:free)',
     defaultModel: 'openrouter/free',
-    suggestedModels: [
-      'openrouter/free',
-      'meta-llama/llama-3.3-70b-instruct:free',
-      'qwen/qwen3-coder:free',
-      'mistralai/mistral-small-3.1-24b-instruct:free',
-    ],
+    suggestedModels: ['openrouter/free'],
     requiresKey: true,
   },
   cloudflare: {
@@ -40,19 +35,34 @@ export const AI_PROVIDERS = {
   },
 };
 
+const VALID_ACTORS = new Set([
+  'builder', 'ai_bot', 'duck', 'coauthor',
+  'bug_gremlin', 'rogue_vehicle', 'villager_user', 'test_inspector',
+  'server_box', 'gpu_fan', 'branch_ghost', 'coffee_goblin',
+  'clock_boss', 'camera_eye', 'merge_hydra', 'angry_crowd',
+]);
+
+const VALID_COMPOSITIONS = new Set([
+  'establishing_wide', 'extreme_closeup_eyes', 'breaking_news_tv', 'object_spotlight',
+  'action_chase', 'silhouette_dramatic', 'reflection_mirror', 'over_shoulder',
+  'deadpan_beat', 'vs_clash', 'crowd_chaos', 'two_shot_banter',
+]);
+
 const VALID_SETTINGS = new Set([
   'rooftop_sunrise', 'midnight_desk', 'neon_cyber_alley', 'blueprint_lab',
   'server_bunker', 'storm_cliff', 'cosmic_space', 'pixel_arcade',
   'harbor_ocean', 'forest_trail', 'volcano_forge', 'city_highway',
   'launch_pad', 'time_vortex', 'shattered_void', 'command_bridge',
 ]);
+
 const VALID_MOODS = new Set([
   'golden_hour', 'midnight_neon', 'crimson_alert', 'electric_violet',
   'mint_fresh', 'sunset_coral', 'noir_ink', 'acid_cyber', 'ocean_breeze', 'amber_workshop',
 ]);
-const VALID_CAMERAS = new Set(['wide', 'closeup', 'split_vs', 'dutch_tilt', 'low_angle', 'two_shot', 'action_leap']);
-const VALID_POSES = new Set(['heroic', 'battle', 'pointing', 'running', 'thinking', 'victory', 'shocked', 'desk', 'facepalm', 'ghost']);
-const VALID_PROPS = new Set(['none', 'bug_kaiju', 'rocket', 'car_headlights', 'blueprint_holo', 'giant_clock', 'paint_splatter', 'trophy_crown', 'server_fire', 'glitch_portal']);
+
+const VALID_EMOTIONS = new Set([
+  'confident', 'shocked', 'fierce', 'tired', 'smug', 'panicked', 'deadpan', 'celebrating',
+]);
 
 function resolveEndpoint(config) {
   const provider = config.provider || 'openrouter';
@@ -77,9 +87,7 @@ function resolveEndpoint(config) {
   if (provider === 'cloudflare') {
     const accountId = (config.accountId || process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
     const token = apiKey || process.env.CLOUDFLARE_API_TOKEN || '';
-    if (!accountId || !token) {
-      throw new Error('Cloudflare Workers AI requires Account ID and API Token.');
-    }
+    if (!accountId || !token) throw new Error('Cloudflare Workers AI requires Account ID and API Token.');
     return {
       url: `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1/chat/completions`,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -99,7 +107,6 @@ function resolveEndpoint(config) {
   return { url: base.endsWith('/chat/completions') ? base : `${base}/chat/completions`, headers, model };
 }
 
-// Bulletproof JSON extraction & truncation repair so free models NEVER crash with Unexpected end of JSON input!
 export function repairAndParseJson(raw) {
   let text = String(raw || '').trim();
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -110,19 +117,14 @@ export function repairAndParseJson(raw) {
   if (start === -1) throw new Error('Model returned no JSON object.');
   text = text.slice(start);
 
-  // Try direct parse first
   try {
     return JSON.parse(text);
   } catch {
-    // Strip trailing commas before ] or }
     const noTrailing = text.replace(/,\s*([}\]])/g, '$1');
     try {
       return JSON.parse(noTrailing);
     } catch {
-      // Repair truncated JSON by tracking quote & bracket stack
       let repaired = noTrailing;
-      // Cut off any dangling incomplete key/value at the very end after the last complete element
-      const stack = [];
       let inStr = false;
       let escaped = false;
       let lastSafePos = 0;
@@ -136,21 +138,13 @@ export function repairAndParseJson(raw) {
           continue;
         }
         if (ch === '"') inStr = true;
-        else if (ch === '{' || ch === '[') stack.push(ch);
-        else if (ch === '}' || ch === ']') {
-          stack.pop();
-          lastSafePos = i;
-        } else if (ch === ',') {
-          lastSafePos = i - 1;
-        }
+        else if (ch === '}' || ch === ']') lastSafePos = i;
+        else if (ch === ',') lastSafePos = i - 1;
       }
 
-      if (inStr) {
-        repaired = repaired.slice(0, lastSafePos + 1);
-      }
+      if (inStr) repaired = repaired.slice(0, lastSafePos + 1);
       repaired = repaired.replace(/[,:\s]+$/, '');
 
-      // Recompute unclosed brackets and close them cleanly
       const openStack = [];
       inStr = false;
       escaped = false;
@@ -190,7 +184,6 @@ async function getLiveOpenRouterFreeModels() {
       .filter((m) => typeof m.id === 'string' && m.id.endsWith(':free') && !/toolcall|1\.7b|embed|vision-only|flint|nano-omni|lightning/i.test(m.id))
       .map((m) => m.id);
 
-    // Empirically benchmarked ranking: fastest clean JSON writers first!
     const rank = (id) => {
       if (/ernie.*flash/i.test(id)) return 1;
       if (/nemotron.*ultra/i.test(id)) return 2;
@@ -206,7 +199,7 @@ async function getLiveOpenRouterFreeModels() {
   }
 }
 
-async function callChatCompletion(config, messages, maxTokens = 6000) {
+async function callChatCompletion(config, messages, maxTokens = 3200) {
   const { url, headers, model } = resolveEndpoint(config);
   const isOpenRouter = (config.provider || 'openrouter') === 'openrouter';
 
@@ -214,7 +207,6 @@ async function callChatCompletion(config, messages, maxTokens = 6000) {
   if (isOpenRouter) {
     const liveFree = await getLiveOpenRouterFreeModels();
     if (model === 'openrouter/free') {
-      // Try top live fast free models first, then openrouter/free router!
       modelQueue = [...liveFree.slice(0, 5), 'openrouter/free'];
     } else {
       modelQueue = [model, ...liveFree.filter((m) => m !== model).slice(0, 3), 'openrouter/free'];
@@ -227,7 +219,7 @@ async function callChatCompletion(config, messages, maxTokens = 6000) {
   for (let i = 0; i < modelQueue.length; i++) {
     const activeModel = modelQueue[i];
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 70000);
+    const timeout = setTimeout(() => controller.abort(), 55000);
     try {
       const res = await fetch(url, {
         method: 'POST',
@@ -235,7 +227,7 @@ async function callChatCompletion(config, messages, maxTokens = 6000) {
         signal: controller.signal,
         body: JSON.stringify({
           model: activeModel,
-          temperature: 0.82,
+          temperature: 0.88,
           max_tokens: maxTokens,
           messages,
         }),
@@ -250,7 +242,7 @@ async function callChatCompletion(config, messages, maxTokens = 6000) {
         } catch {}
         lastErr = new Error(`AI provider error (${res.status}): ${detail}`);
         if (i + 1 < modelQueue.length && (res.status === 400 || res.status === 404 || res.status === 429 || res.status >= 500)) {
-          await new Promise((r) => setTimeout(r, 600));
+          await new Promise((r) => setTimeout(r, 500));
           continue;
         }
         throw lastErr;
@@ -284,7 +276,7 @@ export async function testAiConnection(config) {
   const { content, modelUsed } = await callChatCompletion(
     config,
     [
-      { role: 'system', content: 'Reply in 6 words or fewer like a dramatic comic-book narrator.' },
+      { role: 'system', content: 'Reply in 6 words or fewer like a hilarious comic narrator.' },
       { role: 'user', content: 'Confirm connection is live.' },
     ],
     600
@@ -292,189 +284,168 @@ export async function testAiConnection(config) {
   return { ok: true, modelUsed, reply: content.trim().slice(0, 140) };
 }
 
-function buildDirectorSystemPrompt(tone, cast, isFirstBatch, isLastBatch) {
+function buildV5ShowrunnerPrompt(tone, cast, arcIndex, totalArcs) {
   const bName = cast?.builder?.name || 'Builder';
   const sName = cast?.sidekick?.name || 'Ducky';
-  const sRole = cast?.sidekick?.role || 'Sidekick';
-  const vName = cast?.villain?.name || 'Glitch';
+  const sType = cast?.sidekick?.actorType || 'duck';
+  const isFirst = arcIndex === 0;
+  const isLast = arcIndex === totalArcs - 1;
 
-  return `You are a witty graphic-novel writer (Calvin & Hobbes x XKCD x Spider-Verse) & visual director. Tone: ${tone}.
-CAST LOCK — ONLY use these speakers: "${bName}" (Builder), "${sName}" (${sRole}), "${vName}" (Bug Gremlin, ONLY for bugs/crashes). NEVER use filenames as speakers!
-STORY RULES:
-- Use the REAL project README & commit details so every panel references actual concrete incidents from this project!
-- Every 2-line dialogue MUST be a direct Call-and-Response (Line 2 answers Line 1 with a punchline or twist!).
-- ZERO git jargon ("pushed to main", "refactored", "milestone", "tectonic shift") and ZERO file extensions in dialogue!
-${isFirstBatch ? `- Introduce "${bName}"'s real dream from the README and invent ONE fun runningJoke for the comic.` : '- Continue storySoFar and weave in runningJoke!'}
-${isLastBatch ? '- Pay off runningJoke with a funny, memorable comic finale!' : ''}
-- Limits: narratorBox <= 42 chars, each dialogue <= 12 words, caption <= 18 words.
-VISUAL DIRECTOR (NEVER repeat setting/mood/camera back-to-back!):
-- setting: rooftop_sunrise|midnight_desk|neon_cyber_alley|blueprint_lab|server_bunker|storm_cliff|cosmic_space|pixel_arcade|harbor_ocean|forest_trail|volcano_forge|city_highway|launch_pad|time_vortex|shattered_void|command_bridge
-- mood: golden_hour|midnight_neon|crimson_alert|electric_violet|mint_fresh|sunset_coral|noir_ink|acid_cyber|ocean_breeze|amber_workshop
-- camera: wide|closeup|split_vs|dutch_tilt|low_angle|two_shot|action_leap
-- pose/pose2: heroic|battle|pointing|running|thinking|victory|shocked|desk|facepalm|ghost
-- prop: none|bug_kaiju|rocket|car_headlights|blueprint_holo|giant_clock|paint_splatter|trophy_crown|server_fire|glitch_portal
+  return `You are a HILARIOUS graphic-novel comedy writer (Calvin & Hobbes x Scott Pilgrim x XKCD x The Office) & Wally Wood visual director. Tone: ${tone}.
+CRITICAL COMEDY & ENSEMBLE RULES:
+1. NEVER make a boring 2-character talking-head comic! Every 5-panel page MUST star AT LEAST 3 DIFFERENT character archetypes from:
+   builder ("${bName}"), ${sType} ("${sName}"), bug_gremlin, rogue_vehicle, villager_user, test_inspector, server_box, gpu_fan, branch_ghost, coffee_goblin, clock_boss, camera_eye, merge_hydra, angry_crowd.
+   PERSONIFY real things from the commits! Bugs talk smack! Backwards buses defend their driving! Smoking servers demand hazard pay! Sweating GPUs beg for mercy! Panicked villagers/users heckle! Deleted code haunts!
+2. EVEN IF THE REPO IS SERIOUS, turn the real commit incidents into UTTERLY HILARIOUS visual comedy!
+3. Every 5-panel page tells ONE connected comedic mini-episode:
+   Panel 1 Setup -> Panel 2 Chaos Escalation -> Panel 3 Breaking News / Visual Gag -> Panel 4 Dramatic Eye Close-Up / Over-Shoulder Reaction -> Panel 5 Deadpan Punchline!
+4. ZERO changelog recitation & ZERO git jargon ("pushed to main", "refactored", "milestone", filenames). Base EVERY gag on concrete details from the README & commits!
+5. VARIED WALLY WOOD COMPOSITIONS — use AT LEAST 4 DIFFERENT compositions per page (NEVER repeat back-to-back!):
+   establishing_wide, extreme_closeup_eyes, breaking_news_tv, object_spotlight, action_chase, silhouette_dramatic, reflection_mirror, over_shoulder, deadpan_beat, vs_clash, crowd_chaos, two_shot_banter.
+   - Include ONE breaking_news_tv (with a funny tabloid "newsHeadline"!), ONE extreme_closeup_eyes or deadpan_beat, and ONE action_chase/vs_clash/crowd_chaos!
+   - settings: rooftop_sunrise|midnight_desk|neon_cyber_alley|blueprint_lab|server_bunker|storm_cliff|cosmic_space|pixel_arcade|harbor_ocean|forest_trail|volcano_forge|city_highway|launch_pad|time_vortex|shattered_void|command_bridge
+   - moods: golden_hour|midnight_neon|crimson_alert|electric_violet|mint_fresh|sunset_coral|noir_ink|acid_cyber|ocean_breeze|amber_workshop
+   - emotions: confident|shocked|fierce|tired|smug|panicked|deadpan|celebrating
+6. Limits: narratorBox <= 44 chars, each dialogue <= 13 words (max 2 lines; 1 line for deadpan_beat/extreme_closeup_eyes/breaking_news_tv/object_spotlight), caption <= 18 words. Use friendly character names in dialogue "speaker" (e.g. "Rogue Bus", "Inspector Test", "Sweating GPU", "Villager", "Deleted Code", "Prod Server", "Studio Cam"), NEVER raw snake_case enum IDs!
+${isFirst ? 'Invent a hilarious issueTitle, genre, tagline, and ONE runningJoke for the whole comic.' : 'Continue storySoFar and weave in runningJoke!'}
+${isLast ? 'Pay off runningJoke with an unforgettable comedic season finale!' : ''}
 Output ONLY valid JSON.`;
 }
 
-export async function scriptComicWithAi(story, config) {
-  const enhanced = structuredClone(story);
-  const tone = config.tone || 'XKCD meets Into the Spider-Verse (hilarious, emotionally engaging, zero tech jargon)';
+export async function scriptSingleArcWithAi(story, arcIndex, config = {}, continuity = {}) {
+  const ch = story?.chapters?.[arcIndex];
+  if (!ch) throw new Error(`Arc index ${arcIndex} not found.`);
 
-  // Build full chronological arc digests (including ALL commit subjects in each arc so the AI sees the entire history!)
-  const commitsByChapter = new Map();
-  for (const t of story.timeline || []) {
-    const chNum = t.chapterNumber || 1;
-    if (!commitsByChapter.has(chNum)) commitsByChapter.set(chNum, []);
-    commitsByChapter.get(chNum).push(`${t.date}: ${t.subject}`);
-  }
+  const total = story.chapters.length;
+  const isFirst = arcIndex === 0;
+  const cast = story.cast || {
+    builder: { name: (story.authors?.[0]?.name || 'Builder').split(/\s+/)[0], actorType: 'builder' },
+    sidekick: { name: 'Ducky', actorType: 'duck' },
+  };
+  const tone = config.tone || 'Hilarious ensemble comedy (Calvin & Hobbes x Scott Pilgrim x XKCD)';
 
-  // 2-Wave Parallel Pipeline for blazing-fast, reliable 10-Arc AI Direction (~25-35s total!):
-  // Wave 1: Arcs 1-3 (establishes Issue Title, Running Joke, Story So Far)
-  // Wave 2: Remaining arcs split into compact 2-3 arc chunks run in parallel with full Wave 1 continuity!
-  const totalChapters = enhanced.chapters.length;
-  let storySoFar = '';
-  let runningJoke = '';
-  let lastModelUsed = config.model || 'openrouter/free';
+  const arcCommits = (story.timeline || [])
+    .filter((t) => (t.chapterNumber || 1) === ch.number)
+    .slice(0, 28)
+    .map((t) => `${t.date}: ${t.subject}`);
 
-  const cast = enhanced.cast || {
-    builder: { name: (story.authors?.[0]?.name || 'Builder').split(/\s+/)[0], role: 'The Builder' },
-    sidekick: { name: 'Ducky', role: 'Rubber Duck Critic' },
-    villain: { name: 'Glitch', role: 'The Bug Gremlin' },
+  const digest = {
+    repoName: story.meta?.repoName,
+    whatThisProjectIs: story.context?.worldPitch || story.meta?.tagline,
+    ...(isFirst && story.context?.readme ? { readmeExcerpt: story.context.readme.slice(0, 1000) } : {}),
+    ...(continuity?.storySoFar ? { storySoFar: continuity.storySoFar, runningJoke: continuity.runningJoke } : {}),
+    arcNumber: ch.number,
+    totalArcs: total,
+    allCommitsInArc: arcCommits,
+    panelsToScript: ch.panels.map((p, idx) => ({
+      id: p.id,
+      beat: idx + 1,
+      commitTitle: p.rawMessage,
+      ...(p.commitBody ? { commitDetails: p.commitBody.slice(0, 280) } : {}),
+      date: p.date,
+      hour: p.hour,
+    })),
   };
 
-  function applyBatchResult(script, batchChapters, isFirstBatch) {
-    if (isFirstBatch) {
-      if (script.issueTitle) enhanced.meta.issueTitle = String(script.issueTitle).slice(0, 90);
-      if (script.genre) enhanced.meta.genre = String(script.genre).toUpperCase().slice(0, 36);
-      if (script.tagline) enhanced.meta.tagline = String(script.tagline).slice(0, 220);
-      if (script.runningJoke) runningJoke = String(script.runningJoke).slice(0, 200);
-      if (script.storySoFar) storySoFar = String(script.storySoFar).slice(0, 360);
-      if (script.characterBios && typeof script.characterBios === 'object') {
-        for (const c of enhanced.characters) {
-          const b = script.characterBios[c.path] || script.characterBios[c.basename];
-          if (b) c.bio = String(b).slice(0, 200);
-        }
+  const schema = isFirst
+    ? '{"issueTitle":"","genre":"","tagline":"","runningJoke":"","storySoFar":"","chapter":{"title":"","subtitle":""},"panels":[{"id":"","narratorBox":"","headline":"","newsHeadline":"","sfx":"","dialogue":[{"speaker":"","text":""}],"caption":"","scene":{"composition":"","setting":"","mood":"","actor1":"","actor2":"","emotion":"","emotion2":""}}]}'
+    : '{"storySoFar":"","chapter":{"title":"","subtitle":""},"panels":[{"id":"","narratorBox":"","headline":"","newsHeadline":"","sfx":"","dialogue":[{"speaker":"","text":""}],"caption":"","scene":{"composition":"","setting":"","mood":"","actor1":"","actor2":"","emotion":"","emotion2":""}}]}';
+
+  const { content, modelUsed } = await callChatCompletion(
+    config,
+    [
+      { role: 'system', content: buildV5ShowrunnerPrompt(tone, cast, arcIndex, total) },
+      { role: 'user', content: `Write Arc ${ch.number}/${total} (${ch.panels.length} panels). Return ONLY valid JSON matching ${schema}\nData:\n${JSON.stringify(digest)}` },
+    ],
+    3200
+  );
+
+  const script = repairAndParseJson(content);
+  const updatedChapter = structuredClone(ch);
+  if (script.chapter?.title) updatedChapter.title = String(script.chapter.title).slice(0, 82);
+  if (script.chapter?.subtitle) updatedChapter.subtitle = String(script.chapter.subtitle).slice(0, 140);
+
+  const pnlMap = new Map((script.panels || []).map((p) => [p.id, p]));
+  const usedComps = new Set();
+
+  updatedChapter.panels.forEach((p, idx) => {
+    const aiP = pnlMap.get(p.id) || (script.panels || [])[idx];
+    if (!aiP) return;
+    if (aiP.narratorBox) p.narratorBox = String(aiP.narratorBox).slice(0, 72);
+    if (aiP.headline) p.headline = String(aiP.headline).slice(0, 72);
+    if (aiP.newsHeadline) p.newsHeadline = String(aiP.newsHeadline).slice(0, 86);
+    if (aiP.sfx) p.sfx = String(aiP.sfx).toUpperCase().slice(0, 14);
+    if (aiP.caption) p.caption = String(aiP.caption).slice(0, 220);
+
+    if (Array.isArray(aiP.dialogue) && aiP.dialogue.length > 0) {
+      p.dialogue = aiP.dialogue
+        .slice(0, 2)
+        .map((d) => ({
+          speaker: String(d.speaker || cast.builder.name).split(/[\\/]/).pop().replace(/\.[a-z0-9]{1,5}$/i, '').slice(0, 22),
+          text: String(d.text || '').slice(0, 110),
+        }))
+        .filter((d) => d.text);
+      if (p.dialogue[0]) p.speechBubble = p.dialogue[0].text;
+    }
+
+    if (aiP.scene && typeof aiP.scene === 'object') {
+      let comp = VALID_COMPOSITIONS.has(aiP.scene.composition) ? aiP.scene.composition : p.scene?.composition;
+      // Enforce visual diversity on the page: never repeat the same composition twice on one page!
+      if (usedComps.has(comp) && p.scene?.composition && !usedComps.has(p.scene.composition)) {
+        comp = p.scene.composition;
       }
+      usedComps.add(comp);
+
+      p.scene = {
+        composition: comp,
+        setting: VALID_SETTINGS.has(aiP.scene.setting) ? aiP.scene.setting : p.scene?.setting,
+        mood: VALID_MOODS.has(aiP.scene.mood) ? aiP.scene.mood : p.scene?.mood,
+        actor1: VALID_ACTORS.has(aiP.scene.actor1) ? aiP.scene.actor1 : p.scene?.actor1,
+        actor2: aiP.scene.actor2 && VALID_ACTORS.has(aiP.scene.actor2) ? aiP.scene.actor2 : (p.dialogue.length >= 2 ? p.scene?.actor2 : null),
+        emotion: VALID_EMOTIONS.has(aiP.scene.emotion) ? aiP.scene.emotion : (p.scene?.emotion || 'confident'),
+        emotion2: VALID_EMOTIONS.has(aiP.scene.emotion2) ? aiP.scene.emotion2 : (p.scene?.emotion2 || 'smug'),
+      };
     }
+  });
 
-    const chMap = new Map((script.chapters || []).map((c) => [c.id, c]));
-    const pnlMap = new Map((script.panels || []).map((p) => [p.id, p]));
+  updatedChapter.aiDirected = true;
 
-    for (const ch of batchChapters) {
-      const aiCh = chMap.get(ch.id);
-      if (aiCh) {
-        if (aiCh.title) ch.title = String(aiCh.title).slice(0, 80);
-        if (aiCh.subtitle) ch.subtitle = String(aiCh.subtitle).slice(0, 140);
-      }
-      for (const p of ch.panels) {
-        const aiP = pnlMap.get(p.id);
-        if (!aiP) continue;
-        if (aiP.narratorBox) p.narratorBox = String(aiP.narratorBox).slice(0, 72);
-        if (aiP.headline) p.headline = String(aiP.headline).slice(0, 70);
-        if (aiP.sfx) p.sfx = String(aiP.sfx).toUpperCase().slice(0, 14);
-        if (aiP.caption) p.caption = String(aiP.caption).slice(0, 220);
-        if (Array.isArray(aiP.dialogue) && aiP.dialogue.length > 0) {
-          p.dialogue = aiP.dialogue
-            .slice(0, 2)
-            .map((d) => ({
-              speaker: String(d.speaker || cast.builder.name).split(/[\\/]/).pop().replace(/\.[a-z0-9]{1,5}$/i, '').slice(0, 20),
-              text: String(d.text || '').slice(0, 95),
-            }))
-            .filter((d) => d.text);
-          if (p.dialogue[0]) p.speechBubble = p.dialogue[0].text;
+  return {
+    chapter: updatedChapter,
+    metaPatch: isFirst
+      ? {
+          issueTitle: script.issueTitle ? String(script.issueTitle).slice(0, 90) : undefined,
+          genre: script.genre ? String(script.genre).toUpperCase().slice(0, 36) : undefined,
+          tagline: script.tagline ? String(script.tagline).slice(0, 220) : undefined,
         }
-        if (aiP.scene && typeof aiP.scene === 'object') {
-          p.scene = {
-            setting: VALID_SETTINGS.has(aiP.scene.setting) ? aiP.scene.setting : p.scene?.setting,
-            mood: VALID_MOODS.has(aiP.scene.mood) ? aiP.scene.mood : p.scene?.mood,
-            camera: VALID_CAMERAS.has(aiP.scene.camera) ? aiP.scene.camera : p.scene?.camera,
-            pose: VALID_POSES.has(aiP.scene.pose) ? aiP.scene.pose : p.scene?.pose,
-            pose2: VALID_POSES.has(aiP.scene.pose2) ? aiP.scene.pose2 : p.scene?.pose2,
-            prop: VALID_PROPS.has(aiP.scene.prop) ? aiP.scene.prop : (p.scene?.prop || 'none'),
-          };
-        }
-      }
+      : null,
+    continuity: {
+      storySoFar: script.storySoFar ? String(script.storySoFar).slice(0, 340) : continuity?.storySoFar || '',
+      runningJoke: script.runningJoke ? String(script.runningJoke).slice(0, 180) : continuity?.runningJoke || '',
+    },
+    modelUsed,
+  };
+}
+
+export async function scriptComicWithAi(story, config = {}) {
+  const enhanced = structuredClone(story);
+  let continuity = { storySoFar: '', runningJoke: '' };
+  let lastModelUsed = config.model || 'openrouter/free';
+
+  for (let i = 0; i < enhanced.chapters.length; i++) {
+    const res = await scriptSingleArcWithAi(enhanced, i, config, continuity);
+    enhanced.chapters[i] = res.chapter;
+    if (res.metaPatch) {
+      if (res.metaPatch.issueTitle) enhanced.meta.issueTitle = res.metaPatch.issueTitle;
+      if (res.metaPatch.genre) enhanced.meta.genre = res.metaPatch.genre;
+      if (res.metaPatch.tagline) enhanced.meta.tagline = res.metaPatch.tagline;
     }
-  }
-
-  async function runArcBatch(batchChapters, startIdx, isFirstBatch, isLastBatch) {
-    const batchDigest = {
-      repoName: story.meta.repoName,
-      whatThisProjectActuallyIs: story.context?.worldPitch || story.meta.tagline,
-      ...(isFirstBatch && story.context?.readme ? { readmeExcerpt: story.context.readme.slice(0, 1100) } : {}),
-      cast: {
-        builder: cast.builder.name,
-        sidekick: `${cast.sidekick.name} (${cast.sidekick.role})`,
-        villain: `${cast.villain.name} (only when bugs/crashes occur)`,
-      },
-      ...(storySoFar ? { storySoFar, runningJoke } : {}),
-      arcsToScript: batchChapters.map((ch) => ({
-        id: ch.id,
-        arcNumber: ch.number,
-        totalArcs: totalChapters,
-        dates: `${ch.dateStart} to ${ch.dateEnd}`,
-        commitsInArc: (commitsByChapter.get(ch.number) || []).slice(0, 12),
-        panels: ch.panels.map((p) => ({
-          id: p.id,
-          date: p.date,
-          hour: p.hour,
-          author: p.author,
-          commitTitle: p.rawMessage,
-          ...(p.commitBody ? { commitDetails: p.commitBody.slice(0, 220) } : {}),
-        })),
-      })),
-    };
-
-    const schemaHint = isFirstBatch
-      ? `{"issueTitle":"","genre":"","tagline":"","runningJoke":"","storySoFar":"","chapters":[{"id":"chapter-1","title":"ARC I: ...","subtitle":"..."}],"panels":[{"id":"panel-1-1","narratorBox":"<=44 chars","headline":"","sfx":"SPARK!","dialogue":[{"speaker":"${cast.builder.name}","text":"<=12 words"},{"speaker":"${cast.sidekick.name}","text":"<=12 words"}],"caption":"<=18 words","scene":{"setting":"rooftop_sunrise","mood":"golden_hour","camera":"wide","pose":"pointing","pose2":"heroic","prop":"none"}}]}`
-      : `{"chapters":[{"id":"${batchChapters[0].id}","title":"ARC ...","subtitle":"..."}],"panels":[{"id":"${batchChapters[0].panels[0]?.id || 'panel'}","narratorBox":"<=44 chars","headline":"","sfx":"KRA-POW!","dialogue":[{"speaker":"${cast.builder.name}","text":"<=12 words"},{"speaker":"${cast.sidekick.name}","text":"<=12 words"}],"caption":"<=18 words","scene":{"setting":"city_highway","mood":"sunset_coral","camera":"action_leap","pose":"running","pose2":"shocked","prop":"none"}}]}`;
-
-    const sysPrompt = buildDirectorSystemPrompt(tone, cast, isFirstBatch, isLastBatch);
-    const userPrompt = `Script & visually direct Arcs ${startIdx + 1}–${startIdx + batchChapters.length} of ${totalChapters}.
-Use ONLY "${cast.builder.name}", "${cast.sidekick.name}", or "${cast.villain.name}" as dialogue speakers!
-Return ONLY valid JSON matching:\n${schemaHint}\n\nRepository Context:\n${JSON.stringify(batchDigest)}`;
-
-    const { content, modelUsed } = await callChatCompletion(
-      config,
-      [
-        { role: 'system', content: sysPrompt },
-        { role: 'user', content: userPrompt },
-      ],
-      2800
-    );
-    lastModelUsed = modelUsed;
-    const script = repairAndParseJson(content);
-    applyBatchResult(script, batchChapters, isFirstBatch);
-  }
-
-  // Wave 1: Arcs 1–2 (compact 4-5 panel batch -> finishes in ~5-12s!)
-  const wave1 = enhanced.chapters.slice(0, Math.min(2, totalChapters));
-  await runArcBatch(wave1, 0, true, wave1.length >= totalChapters);
-
-  // Wave 2: Remaining arcs in compact 2-arc batches, max 2 concurrent (avoids 429 bursts!)
-  if (totalChapters > 2) {
-    const batches = [];
-    for (let idx = 2; idx < totalChapters; idx += 2) {
-      const slice = enhanced.chapters.slice(idx, Math.min(totalChapters, idx + 2));
-      const isLast = idx + slice.length >= totalChapters;
-      batches.push({ slice, idx, isLast });
-    }
-    for (let i = 0; i < batches.length; i += 2) {
-      const pair = batches.slice(i, i + 2);
-      await Promise.all(
-        pair.map((b, offset) =>
-          new Promise((r) => setTimeout(r, offset * 500)).then(() =>
-            runArcBatch(b.slice, b.idx, false, b.isLast).catch((err) => {
-              console.warn(`[RepoSaga AI] Arc ${b.idx + 1} fell back to StoryCraft:`, err.message);
-            })
-          )
-        )
-      );
-    }
+    continuity = res.continuity;
+    lastModelUsed = res.modelUsed;
   }
 
   enhanced.meta.aiScripted = true;
+  enhanced.meta.aiProvider = AI_PROVIDERS[config.provider || 'openrouter']?.name || config.provider || 'AI';
   enhanced.meta.aiModel = lastModelUsed;
-  enhanced.meta.aiProvider = AI_PROVIDERS[config.provider]?.name || config.provider;
   return enhanced;
 }

@@ -1,4 +1,6 @@
-// RepoSaga StoryCraft v3 — 10-Arc Graphic Novel Comedy Engine (32+ Non-Repeating Beats)
+// RepoSaga v5 — Ensemble 5-Panel Comedy Episode Engine
+// Built on Wally Wood's 12 Panel Compositions, Scott McCloud's Silhouette Grammar,
+// and Watterson / O'Malley 5-Beat Comedic Pacing (Setup → Escalation → Visual Gag → Reaction → Punchline).
 // Works in both Browser (window.StoryCraft) and Node ESM!
 
 (function (global) {
@@ -6,41 +8,12 @@
 
   function hashStr(s) {
     let h = 2166136261;
-    for (let i = 0; i < s.length; i++) {
-      h ^= s.charCodeAt(i);
+    const str = String(s || '');
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
       h = Math.imul(h, 16777619);
     }
     return h >>> 0;
-  }
-
-  function humanizeToken(raw) {
-    return String(raw || '')
-      .replace(/[-_]+/g, ' ')
-      .replace(/([a-z])([A-Z])/g, '$1 $2')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 18);
-  }
-
-  function cleanNick(filePath, fallback = 'Hero') {
-    if (!filePath) return fallback;
-    const base = String(filePath).split(/[\\/]/).pop() || fallback;
-    const noExt = base.replace(/\.[a-z0-9]{1,6}$/i, '');
-    if (!noExt || /^(index|page|main|app|readme|handoff)$/i.test(noExt)) {
-      const parts = String(filePath).split(/[\\/]/).filter(Boolean);
-      const parent = parts.length >= 2 ? parts[parts.length - 2] : noExt;
-      return humanizeToken(parent || fallback);
-    }
-    return humanizeToken(noExt);
-  }
-
-  function pickBestSpeakers(filePaths, fallbackWorld) {
-    if (!Array.isArray(filePaths) || filePaths.length === 0) return [fallbackWorld, null];
-    const isBoring = (p) => /(readme|handoff|changelog|license|package-lock|yarn\.lock|\.md$|\.txt$|\.glb$|\.png$|\.jpg$|\.svg$|\.ico$)/i.test(p);
-    const ranked = [...filePaths].sort((a, b) => (isBoring(a) ? 1 : 0) - (isBoring(b) ? 1 : 0));
-    const s1 = cleanNick(ranked[0], fallbackWorld);
-    const s2 = ranked[1] ? cleanNick(ranked[1], null) : null;
-    return [s1, s2 && s2 !== s1 ? s2 : null];
   }
 
   function humanizeRepoWorld(repoName) {
@@ -54,204 +27,15 @@
 
   function shortWorld(worldName) {
     const words = String(worldName || 'The Project').trim().split(/\s+/);
-    if (worldName.length <= 16) return worldName;
+    if (String(worldName || '').length <= 16) return worldName;
     return words[0];
   }
 
   function firstName(author) {
-    const clean = String(author || 'The Creator').trim();
-    return clean.split(/\s+/)[0] || 'The Creator';
+    const clean = String(author || 'Builder').trim();
+    return clean.split(/\s+/)[0] || 'Builder';
   }
 
-  function extractTopic(rawSubject) {
-    let s = String(rawSubject || '').split('\n')[0].trim();
-    s = s.replace(/^merge pull request #\d+ from [^\s]+/i, 'a wild side-quest');
-    s = s.replace(/^merge branch ['"]?([^'"]+)['"]?.*$/i, 'the $1 branch');
-    s = s.replace(/^revert\s+["']?(.+?)["']?$/i, '$1');
-    s = s.replace(/^(feat|fix|chore|refactor|style|docs|perf|test|build|ci|wip)(\([^)]*\))?:\s*/i, '');
-    s = s.replace(/^milestone\s+\d+\s*[:—-]\s*/i, '');
-    s = s.replace(/^(add|added|implement|implemented|create|created|update|updated|fix|fixed|remove|removed|delete|deleted|make|made)\s+/i, '');
-    const clause = s.split(/[,(;—]|\s-\s/)[0].trim();
-    if (clause.length >= 6) s = clause;
-    s = s.replace(/[`*_#]/g, '').replace(/\s+/g, ' ').trim();
-    if (!s || s.length < 3 || /^initial commit$/i.test(s)) return 'the grand plan';
-    if (s.length <= 28) return s;
-    const cut = s.slice(0, 28).replace(/\s+\S*$/, '').trim();
-    return cut.length >= 6 ? cut : s.slice(0, 26);
-  }
-
-  function formatClock(commit) {
-    const hh = String(commit.hour ?? 2).padStart(2, '0');
-    let mm = '14';
-    if (commit.isoDate) {
-      const m = String(commit.isoDate).match(/T\d{2}:(\d{2})/);
-      if (m) mm = m[1];
-    }
-    return `${hh}:${mm} AM`;
-  }
-
-  function pickUnique(pool, usedSet, seed) {
-    for (let i = 0; i < pool.length; i++) {
-      const idx = (seed + i) % pool.length;
-      const item = pool[idx];
-      const key = item.id || item.narrator;
-      if (!usedSet.has(key)) {
-        usedSet.add(key);
-        return item;
-      }
-    }
-    return pool[seed % pool.length];
-  }
-
-  function classifyBeat(c, ctx) {
-    const lower = String(c.subject || '').toLowerCase();
-    const churn = (c.added || 0) + (c.deleted || 0);
-
-    if (ctx.isFirstPanel) return 'GENESIS_DREAM';
-    if (ctx.isFinalPanel && (c.isRelease || ctx.actNum === ctx.totalActs)) return 'FINALE_LAUNCH';
-    if (c.isRevert || /\brevert\b|\bundo\b|\brollback\b/.test(lower)) return 'EMERGENCY_REWIND';
-    if ((c.deleted || 0) >= Math.max(80, (c.added || 0) * 1.6)) return 'THANOS_DELETE';
-    if (c.isLateNight) return 'LATE_NIGHT_DELUSION';
-    if (c.isFix && churn <= 30) return 'TINY_PANIC_FIX';
-    if (c.isFix) return 'BOSS_BUG';
-    if (/\b(css|style|ui|theme|color|layout|pixel|anim|sprite|visual|design|font|dark|glow|look|shadow|glass|water|tree|street|polish|hud|bar|sky)\b/.test(lower)) return 'GLOW_UP';
-    if (c.isRefactor || ((c.added || 0) > 400 && (c.deleted || 0) > 250)) return 'REWRITE_MADNESS';
-    if ((c.added || 0) >= 500) return 'MEGA_DROP';
-    if (/\b(test|spec|check|lint|type|perf|fast|optimi|speed)\b/.test(lower)) return 'SAFETY_NET';
-    return 'ADVENTURE_BEAT';
-  }
-
-  const BEAT_TO_SCENE = {
-    GENESIS_DREAM: 'GENESIS',
-    MEGA_DROP: 'REFACTOR_STORM',
-    GLOW_UP: 'CHAPTER_CLIMAX',
-    LATE_NIGHT_DELUSION: 'MIDNIGHT_OIL',
-    BOSS_BUG: 'BOSS_FIGHT',
-    TINY_PANIC_FIX: 'BOSS_FIGHT',
-    REWRITE_MADNESS: 'REFACTOR_STORM',
-    THANOS_DELETE: 'MASS_PURGE',
-    EMERGENCY_REWIND: 'REVERT_TWIST',
-    SAFETY_NET: 'BOSS_FIGHT',
-    FINALE_LAUNCH: 'MILESTONE_RELEASE',
-    ADVENTURE_BEAT: 'CHAPTER_CLIMAX',
-  };
-
-  const ALL_SETTINGS = [
-    'rooftop_sunrise', 'blueprint_lab', 'neon_cyber_alley', 'pixel_arcade',
-    'city_highway', 'harbor_ocean', 'forest_trail', 'cosmic_space',
-    'server_bunker', 'storm_cliff', 'volcano_forge', 'command_bridge',
-    'midnight_desk', 'launch_pad', 'time_vortex', 'shattered_void',
-  ];
-  const ALL_MOODS = [
-    'golden_hour', 'electric_violet', 'mint_fresh', 'sunset_coral',
-    'acid_cyber', 'ocean_breeze', 'amber_workshop', 'crimson_alert',
-    'midnight_neon', 'noir_ink',
-  ];
-  const ALL_CAMERAS = ['wide', 'closeup', 'action_leap', 'low_angle', 'dutch_tilt', 'two_shot', 'split_vs'];
-  const ALL_POSES = ['pointing', 'heroic', 'running', 'thinking', 'battle', 'victory', 'shocked', 'facepalm'];
-
-  function pickNotLast(candidates, lastVal, usedCounts, seed) {
-    const filtered = candidates.filter((v) => v !== lastVal);
-    const pool = filtered.length ? filtered : candidates;
-    // Prefer least-used item so all 16 worlds & 10 moods appear across a 10-arc comic!
-    pool.sort((a, b) => (usedCounts.get(a) || 0) - (usedCounts.get(b) || 0));
-    const minCount = usedCounts.get(pool[0]) || 0;
-    const leastUsed = pool.filter((v) => (usedCounts.get(v) || 0) === minCount);
-    const chosen = leastUsed[seed % leastUsed.length];
-    usedCounts.set(chosen, (usedCounts.get(chosen) || 0) + 1);
-    return chosen;
-  }
-
-  // Semantic Visual Director: picks setting, mood, camera, pose, prop from commit meaning + anti-repeat state!
-  function directScene(commit, beat, ctx, state) {
-    const text = `${commit.subject || ''} ${(ctx.topFiles || []).join(' ')} ${ctx.worldName || ''}`.toLowerCase();
-    const seed = hashStr((commit.shortHash || '') + text + ctx.panelIndex);
-
-    // 1. Semantic setting candidates based on what the commit is actually about!
-    let settingCandidates = [];
-    if (beat === 'GENESIS_DREAM') settingCandidates = ['rooftop_sunrise', 'blueprint_lab'];
-    else if (beat === 'FINALE_LAUNCH') settingCandidates = ['launch_pad', 'rooftop_sunrise', 'cosmic_space'];
-    else if (beat === 'EMERGENCY_REWIND') settingCandidates = ['time_vortex', 'storm_cliff'];
-    else if (beat === 'THANOS_DELETE') settingCandidates = ['shattered_void', 'volcano_forge'];
-    else if (beat === 'LATE_NIGHT_DELUSION') settingCandidates = ['midnight_desk', 'neon_cyber_alley', 'cosmic_space'];
-    else if (beat === 'BOSS_BUG' || beat === 'TINY_PANIC_FIX') settingCandidates = ['server_bunker', 'storm_cliff', 'neon_cyber_alley', 'volcano_forge'];
-    else if (beat === 'REWRITE_MADNESS') settingCandidates = ['storm_cliff', 'volcano_forge', 'blueprint_lab', 'time_vortex'];
-    else {
-      if (/\b(car|traffic|road|headlight|drive|street|vehicle|ambulance|lane|highway|bus)\b/.test(text)) settingCandidates.push('city_highway');
-      if (/\b(shore|water|ocean|wave|sea|mirror|coast|river|lake|harbor|boat)\b/.test(text)) settingCandidates.push('harbor_ocean');
-      if (/\b(tree|forest|park|leaf|grass|nature|green|wood|garden)\b/.test(text)) settingCandidates.push('forest_trail');
-      if (/\b(space|sky|star|god view|dimension|portal|camera|orbit|fly|planet)\b/.test(text)) settingCandidates.push('cosmic_space');
-      if (/\b(pixel|game|arcade|npc|player|actor|level|score|shift|quest|play|sprite)\b/.test(text)) settingCandidates.push('pixel_arcade');
-      if (/\b(neon|glow|dark|night|glass|shadow|theme|style|css|ui|bar|hud|font|design)\b/.test(text)) settingCandidates.push('neon_cyber_alley', 'blueprint_lab');
-      if (/\b(server|api|chat|socket|auth|db|schema|sync|worker|gateway|network|live)\b/.test(text)) settingCandidates.push('server_bunker', 'command_bridge');
-      if (/\b(perf|fast|engine|build|compile|forge|core|arch|rebind|control)\b/.test(text)) settingCandidates.push('volcano_forge', 'blueprint_lab', 'command_bridge');
-      if (settingCandidates.length < 3) {
-        settingCandidates.push(...ALL_SETTINGS.filter((s) => s !== 'midnight_desk' && s !== 'shattered_void' && s !== 'time_vortex'));
-      }
-    }
-
-    const setting = pickNotLast(settingCandidates, state.lastSetting, state.settingCounts, seed);
-    state.lastSetting = setting;
-
-    // 2. Mood matched to setting/beat but strictly never same as previous panel
-    let moodCandidates = ALL_MOODS;
-    if (setting === 'midnight_desk' || beat === 'LATE_NIGHT_DELUSION') moodCandidates = ['midnight_neon', 'electric_violet', 'acid_cyber'];
-    else if (beat === 'BOSS_BUG' || beat === 'THANOS_DELETE') moodCandidates = ['crimson_alert', 'noir_ink', 'electric_violet', 'sunset_coral'];
-    else if (setting === 'harbor_ocean') moodCandidates = ['ocean_breeze', 'sunset_coral', 'golden_hour'];
-    else if (setting === 'forest_trail') moodCandidates = ['mint_fresh', 'golden_hour', 'amber_workshop'];
-    else if (setting === 'pixel_arcade' || setting === 'neon_cyber_alley') moodCandidates = ['acid_cyber', 'electric_violet', 'sunset_coral'];
-    else if (setting === 'volcano_forge') moodCandidates = ['crimson_alert', 'amber_workshop', 'golden_hour'];
-    const mood = pickNotLast(moodCandidates, state.lastMood, state.moodCounts, seed >>> 3);
-    state.lastMood = mood;
-
-    // 3. Camera Angle varied aggressively (closeups, splits, dutch tilts, low angles!)
-    let camCandidates = ALL_CAMERAS;
-    if (beat === 'BOSS_BUG') camCandidates = ['split_vs', 'dutch_tilt', 'action_leap'];
-    else if (beat === 'TINY_PANIC_FIX') camCandidates = ['closeup', 'dutch_tilt'];
-    else if (beat === 'FINALE_LAUNCH' || beat === 'GENESIS_DREAM') camCandidates = ['wide', 'low_angle'];
-    const camera = pickNotLast(camCandidates, state.lastCamera, state.cameraCounts, seed >>> 6);
-    state.lastCamera = camera;
-
-    // 4. Poses varied across panels
-    let poseCandidates = ALL_POSES;
-    if (beat === 'BOSS_BUG') poseCandidates = ['battle', 'shocked'];
-    else if (beat === 'FINALE_LAUNCH') poseCandidates = ['victory', 'pointing'];
-    else if (beat === 'EMERGENCY_REWIND' || beat === 'TINY_PANIC_FIX') poseCandidates = ['shocked', 'facepalm'];
-    else if (beat === 'GLOW_UP') poseCandidates = ['pointing', 'victory', 'thinking'];
-    else if (beat === 'LATE_NIGHT_DELUSION') poseCandidates = setting === 'midnight_desk' ? ['desk'] : ['thinking', 'facepalm'];
-    const pose = pickNotLast(poseCandidates, state.lastPose, state.poseCounts, seed >>> 9);
-    state.lastPose = pose;
-    const pose2 = ALL_POSES[(seed >>> 11) % ALL_POSES.length];
-
-    // 5. Contextual Prop
-    let prop = 'none';
-    if (beat === 'BOSS_BUG') prop = (seed % 2 === 0) ? 'bug_kaiju' : 'server_fire';
-    else if (beat === 'FINALE_LAUNCH') prop = setting === 'launch_pad' ? 'rocket' : 'trophy_crown';
-    else if (setting === 'city_highway') prop = 'car_headlights';
-    else if (beat === 'EMERGENCY_REWIND') prop = 'giant_clock';
-    else if (beat === 'GLOW_UP' && camera !== 'closeup') prop = 'paint_splatter';
-    else if (setting === 'blueprint_lab' && seed % 2 === 0) prop = 'blueprint_holo';
-    else if (setting === 'cosmic_space' && seed % 2 === 0) prop = 'glitch_portal';
-
-    return { setting, mood, camera, pose, pose2, prop };
-  }
-
-  function createDirectorState() {
-    return {
-      lastSetting: null,
-      lastMood: null,
-      lastCamera: null,
-      lastPose: null,
-      settingCounts: new Map(),
-      moodCounts: new Map(),
-      cameraCounts: new Map(),
-      poseCounts: new Map(),
-      usedTemplates: new Set(),
-      usedActTitles: new Set(),
-    };
-  }
-
-  // Extract clean plain-English pitch from README.md (strips markdown headings, links, badges, code blocks)
   function extractReadmePitch(readmeRaw, fallbackDesc) {
     if (readmeRaw) {
       const cleaned = String(readmeRaw)
@@ -272,8 +56,177 @@
     return fallbackDesc || '';
   }
 
-  // Build the Crystal-Clear 3-Role Cast for ANY repo (Builder + AI Bot/Co-Author/Ducky + Glitch!)
-  function buildStoryCast(authors, commits, worldName) {
+  function extractTopic(rawSubject) {
+    let s = String(rawSubject || '').split('\n')[0].trim();
+    s = s.replace(/^merge pull request #\d+ from [^\s]+/i, 'a wild side-branch');
+    s = s.replace(/^merge branch ['"]?([^'"]+)['"]?.*$/i, 'the $1 branch');
+    s = s.replace(/^revert\s+["']?(.+?)["']?$/i, '$1');
+    s = s.replace(/^(feat|fix|chore|refactor|style|docs|perf|test|build|ci|wip)(\([^)]*\))?:\s*/i, '');
+    s = s.replace(/^milestone\s+\d+[a-z0-9-]*\s*[:—-]\s*/i, '');
+    s = s.replace(/^(add|added|implement|implemented|create|created|update|updated|fix|fixed|remove|removed|delete|deleted|make|made)\s+/i, '');
+    const clause = s.split(/[,(;—]|\s-\s/)[0].trim();
+    if (clause.length >= 6) s = clause;
+    s = s.replace(/[`*_#"']/g, '').replace(/\s+/g, ' ').trim();
+    if (!s || s.length < 3 || /^initial commit$/i.test(s)) return 'the grand blueprint';
+    if (s.length > 26) {
+      const cut = s.slice(0, 26).replace(/\s+\S*$/, '').trim();
+      s = cut.length >= 6 ? cut : s.slice(0, 24);
+    }
+    // Strip dangling trailing connector words like "design document and" -> "design document"
+    s = s.replace(/\s+(and|or|the|a|an|for|of|in|to|with|on|at|from|by|as|is|are)$/i, '').trim();
+    return s || 'the grand blueprint';
+  }
+
+  function extractBodySnippet(body) {
+    if (!body) return '';
+    const cleaned = String(body)
+      .replace(/^[-*•]\s*/gm, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleaned.length < 16) return '';
+    const firstSentence = cleaned.split(/(?<=[.!?])\s+/)[0] || cleaned;
+    return firstSentence.length > 96 ? firstSentence.slice(0, 93).replace(/\s+\S*$/, '') + '…' : firstSentence;
+  }
+
+  function formatClock(commit) {
+    const hh = String(commit?.hour ?? 2).padStart(2, '0');
+    let mm = '14';
+    if (commit?.isoDate) {
+      const m = String(commit.isoDate).match(/T\d{2}:(\d{2})/);
+      if (m) mm = m[1];
+    }
+    return `${hh}:${mm} AM`;
+  }
+
+  // =========================================================================
+  // ENSEMBLE CHARACTER DETECTOR (Personifies bugs, vehicles, servers, tests, GPUs, users!)
+  // =========================================================================
+  const ENSEMBLE_ARCHETYPES = {
+    rogue_vehicle: {
+      actorType: 'rogue_vehicle',
+      name: 'Rogue Bus',
+      role: 'Traffic Menace',
+      blurb: 'Drives backwards to its own stops and fears no crosswalk.',
+    },
+    villager_user: {
+      actorType: 'villager_user',
+      name: 'Local Villager',
+      role: 'Chaos Witness',
+      blurb: 'Just wants to walk to work without physics exploding.',
+    },
+    test_inspector: {
+      actorType: 'test_inspector',
+      name: 'Inspector Test',
+      role: 'Strict Auditor',
+      blurb: 'Blows a whistle at every edge case nobody thought of.',
+    },
+    server_box: {
+      actorType: 'server_box',
+      name: 'Prod Server',
+      role: 'Smoking Rack',
+      blurb: 'Runs fine locally, immediately catches fire in deployment.',
+    },
+    gpu_fan: {
+      actorType: 'gpu_fan',
+      name: 'Sweating GPU',
+      role: 'Shader Victim',
+      blurb: 'Spinning at 9,000 RPM because somebody added reflections.',
+    },
+    branch_ghost: {
+      actorType: 'branch_ghost',
+      name: 'Deleted Code',
+      role: 'Haunting Legacy',
+      blurb: 'Refuses to stay deleted and floats back during reverts.',
+    },
+    coffee_goblin: {
+      actorType: 'coffee_goblin',
+      name: '3AM Espresso',
+      role: 'Midnight Enabler',
+      blurb: 'Convinces humans that rewriting everything at 2 AM is genius.',
+    },
+    merge_hydra: {
+      actorType: 'merge_hydra',
+      name: 'Merge Hydra',
+      role: 'Conflict Beast',
+      blurb: 'Cut one conflict head off, two more appear in package-lock.',
+    },
+    camera_eye: {
+      actorType: 'camera_eye',
+      name: 'Studio Cam',
+      role: 'Dramatic Lens',
+      blurb: 'Zooms in way too close whenever a UI glow-up happens.',
+    },
+    clock_boss: {
+      actorType: 'clock_boss',
+      name: 'The Deadline',
+      role: 'Ticking Menace',
+      blurb: 'Stares silently while scope creep multiplies.',
+    },
+    angry_crowd: {
+      actorType: 'angry_crowd',
+      name: 'The Users',
+      role: 'Heckling Mob',
+      blurb: 'Noticed the one pixel you hoped nobody would ever see.',
+    },
+    bug_gremlin: {
+      actorType: 'bug_gremlin',
+      name: 'Glitch',
+      role: 'Chaos Gremlin',
+      blurb: 'Waits politely until demo day to eat a semicolon.',
+    },
+  };
+
+  function detectActorFromText(text, commit, seed = 0) {
+    const t = String(text || '').toLowerCase();
+    if (/\b(bus|ambulance|car|van|traffic|vehicle|headlight|kerb|parking|lane|road|siren|crash)\b/.test(t)) {
+      const name = /\bambulance\b/.test(t) ? 'Ambulance' : /\bbus\b/.test(t) ? 'Rogue Bus' : 'Traffic Car';
+      return { actorType: 'rogue_vehicle', name };
+    }
+    if (/\b(villager|npc|citizen|resident|player|chat|mayor|shift|reputation|crowd|user|walk)\b/.test(t)) {
+      const name = /\bchat\b/.test(t) ? 'Chatty NPC' : /\bvillager\b/.test(t) ? 'Villager' : 'Confused User';
+      return { actorType: 'villager_user', name };
+    }
+    if (/\b(test|spec|assert|vitest|jest|playwright|lint|check|ci|audit|suite|coverage)\b/.test(t)) {
+      return { actorType: 'test_inspector', name: 'Inspector Test' };
+    }
+    if (/\b(shader|gpu|fps|flicker|mirror|reflect|water|shadow|sky|hdr|light|bloom|render|webgl|three|quality|perf|frame)\b/.test(t)) {
+      return { actorType: 'gpu_fan', name: 'Sweating GPU' };
+    }
+    if (/\b(server|vercel|api|deploy|esm|import|socket|db|database|auth|login|proxy|http|network|prod|endpoint|backend)\b/.test(t)) {
+      return { actorType: 'server_box', name: 'Prod Server' };
+    }
+    if (commit?.isRevert || (commit?.deleted || 0) >= Math.max(90, (commit?.added || 0) * 1.5) || /\b(revert|delete|remove|legacy|prune|old|dead|cleanup)\b/.test(t)) {
+      return { actorType: 'branch_ghost', name: 'Deleted Code' };
+    }
+    if (/\b(merge|conflict|rebase|branch|pull request|sync)\b/.test(t)) {
+      return { actorType: 'merge_hydra', name: 'Merge Hydra' };
+    }
+    if (/\b(camera|photo|zoom|orbit|view|hud|ui|glass|frosted|css|style|theme|layout|screen)\b/.test(t)) {
+      return { actorType: 'camera_eye', name: 'Studio Cam' };
+    }
+    if (commit?.isLateNight || /\b(midnight|night|3am|2am|sleep|coffee)\b/.test(t)) {
+      return { actorType: 'coffee_goblin', name: '3AM Espresso' };
+    }
+    if (commit?.isRelease || /\b(release|launch|ship|milestone|v\d+\.\d+|deadline)\b/.test(t)) {
+      return { actorType: 'clock_boss', name: 'The Deadline' };
+    }
+    if (commit?.isFix || /\b(fix|bug|error|broken|hole|glitch|fail|panic)\b/.test(t)) {
+      return { actorType: 'bug_gremlin', name: 'Glitch' };
+    }
+    const fallbacks = [
+      { actorType: 'bug_gremlin', name: 'Glitch' },
+      { actorType: 'test_inspector', name: 'Inspector Test' },
+      { actorType: 'server_box', name: 'Prod Server' },
+      { actorType: 'coffee_goblin', name: '3AM Espresso' },
+      { actorType: 'gpu_fan', name: 'Sweating GPU' },
+      { actorType: 'clock_boss', name: 'The Deadline' },
+      { actorType: 'villager_user', name: 'Curious User' },
+    ];
+    return fallbacks[seed % fallbacks.length];
+  }
+
+  // Build an ENSEMBLE Cast (Builder + Sidekick + 3 Repo-Specific Scene Stealers!)
+  function buildStoryCast(authors, commits, worldName, readmeRaw = '') {
     const leadName = firstName(authors?.[0]?.name || commits?.[0]?.author || 'Builder');
     const allCo = (commits || []).flatMap((c) => c.coAuthors || []);
     const aiMatch = allCo.find((name) => /\b(claude|copilot|codex|gemini|gpt|cursor|ai|bot)\b/i.test(name));
@@ -291,7 +244,7 @@
         name: botLabel,
         actorType: 'ai_bot',
         role: 'AI Co-Pilot',
-        blurb: `Floating coding sidekick who co-authored commits on ${worldName}.`,
+        blurb: `Enthusiastic floating bot who co-authored commits on ${worldName}.`,
       };
     } else if (authors && authors.length >= 2 && (authors[1].commits || 0) >= 2) {
       const coName = firstName(authors[1].name);
@@ -299,591 +252,563 @@
         name: coName,
         actorType: 'coauthor',
         role: 'Co-Builder',
-        blurb: `Teammate helping build ${worldName} (${authors[1].commits} commits).`,
+        blurb: `Partner-in-chaos across ${authors[1].commits} commits.`,
       };
     } else {
       sidekick = {
         name: 'Ducky',
         actorType: 'duck',
         role: 'Rubber Duck Critic',
-        blurb: 'Sarcastic desk duck who questions every bold 2 AM decision.',
+        blurb: 'Judges every bold 2 AM architectural decision silently.',
       };
     }
+
+    // Score which personified ensemble characters actually appear in this repo's history!
+    const scoreMap = new Map();
+    const corpus = `${readmeRaw || ''} ${(commits || []).map((c) => `${c.subject || ''} ${c.body || ''}`).join(' ')}`.toLowerCase();
+    const bump = (type, regex, weight = 1) => {
+      const matches = corpus.match(regex);
+      if (matches && matches.length) scoreMap.set(type, (scoreMap.get(type) || 0) + matches.length * weight);
+    };
+    bump('rogue_vehicle', /\b(bus|ambulance|car|traffic|vehicle|headlight|road|siren)\b/g, 3);
+    bump('villager_user', /\b(villager|npc|user|player|chat|citizen|shift|reputation)\b/g, 3);
+    bump('gpu_fan', /\b(shader|gpu|fps|flicker|mirror|reflect|water|shadow|sky|hdr|render|canvas)\b/g, 2);
+    bump('test_inspector', /\b(test|spec|assert|lint|ci|audit|vitest|jest)\b/g, 2);
+    bump('server_box', /\b(server|api|vercel|deploy|socket|db|auth|http|esm|backend)\b/g, 2);
+    bump('camera_eye', /\b(camera|photo|zoom|hud|ui|css|theme|glass)\b/g, 2);
+    bump('branch_ghost', /\b(revert|delete|remove|legacy|prune)\b/g, 2);
+    bump('coffee_goblin', /\b(midnight|night|3am|2am|coffee)\b/g, 2);
+    if ((commits || []).some((c) => c.isLateNight)) scoreMap.set('coffee_goblin', (scoreMap.get('coffee_goblin') || 0) + 4);
+
+    const rankedTypes = Array.from(scoreMap.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([t]) => t);
+
+    const defaults = ['bug_gremlin', 'test_inspector', 'server_box', 'coffee_goblin'];
+    const ensembleTypes = Array.from(new Set([...rankedTypes, ...defaults])).slice(0, 4);
+    const ensembleCards = ensembleTypes.slice(0, 3).map((t) => ({ ...ENSEMBLE_ARCHETYPES[t] }));
 
     return {
       builder: {
         name: leadName,
         actorType: 'builder',
-        role: 'The Builder',
-        blurb: `Creator of ${worldName}.`,
+        role: 'Lead Builder',
+        blurb: `Dreamed up ${worldName} and refused to sleep until it worked.`,
       },
       sidekick,
-      villain: {
-        name: 'Glitch',
-        actorType: 'glitch',
-        role: 'The Bug Gremlin',
-        blurb: 'Shows up uninvited right when everything finally works.',
-      },
+      villain: { ...ENSEMBLE_ARCHETYPES.bug_gremlin },
+      ensemble: ensembleTypes,
+      ensembleCards,
     };
   }
 
-  // Pull a real human detail from commit.body if available!
-  function extractBodyDetail(body) {
-    if (!body) return '';
-    const cleaned = String(body)
-      .replace(/^[-*•]\s*/gm, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if (cleaned.length < 16) return '';
-    const firstSentence = cleaned.split(/(?<=[.!?])\s+/)[0] || cleaned;
-    return firstSentence.length > 110 ? firstSentence.slice(0, 107).replace(/\s+\S*$/, '') + '…' : firstSentence;
-  }
-
-  function craftPanelStory(commit, ctx, usedTemplatesOrState) {
-    const state = usedTemplatesOrState && usedTemplatesOrState.usedTemplates
-      ? usedTemplatesOrState
-      : { ...createDirectorState(), usedTemplates: usedTemplatesOrState || new Set() };
-    const usedTemplates = state.usedTemplates;
-    const beat = classifyBeat(commit, ctx);
-    const sceneType = BEAT_TO_SCENE[beat] || 'CHAPTER_CLIMAX';
-    const scene = directScene(commit, beat, ctx, state);
-    const topic = extractTopic(commit.subject);
-    const bodyDetail = extractBodyDetail(commit.body);
-    const cast = ctx.cast || buildStoryCast([{ name: commit.author }], [commit], ctx.worldName);
-    const creator = cast.builder.name;
-    const buddy = cast.sidekick.name;
-    const world = shortWorld(ctx.worldName);
-    const h1 = creator;
-    const h2 = beat === 'BOSS_BUG' ? cast.villain.name : buddy;
-    const seed = hashStr((commit.shortHash || '') + topic + ctx.panelIndex);
-    const clock = formatClock(commit);
-
-    // 32+ non-repeating comic beats so even a 10-arc (25+ panel) epic stays fresh!
-    const templates = {
-      GENESIS_DREAM: [
-        {
-          id: 'gen1',
-          narrator: `DAY ONE. ZERO CODE. HIGH AMBITION.`,
-          sfx: 'SPARK!',
-          badge: 'ORIGIN',
-          headline: `Welcome to ${world}`,
-          line1: `We're building "${topic}"! How hard can it be?`,
-          line2: `Famous last words... count me in!`,
-          caption: `${creator} kicked off ${ctx.worldName} with bold energy and "${topic}".`,
-        },
-        {
-          id: 'gen2',
-          narrator: `IT ALL BEGAN WITH A "QUICK IDEA"...`,
-          sfx: 'POOF!',
-          badge: 'BEGINNING',
-          headline: `The Birth of ${world}`,
-          line1: `Behold—"${topic}" is officially alive!`,
-          line2: `And so our peaceful lives ended forever.`,
-          caption: `One fresh spark from ${creator} brought ${ctx.worldName} to life.`,
-        },
-      ],
-
-      MEGA_DROP: [
-        {
-          id: 'mega1',
-          narrator: `ZERO CHILL. ONE GIGANTIC UPDATE.`,
-          sfx: 'WHAM!',
-          badge: 'POWER SURGE',
-          headline: `The Giant Leap`,
-          line1: `Boom! Built "${topic}" in one sitting!`,
-          line2: `Whoa—did you even stop to blink?!`,
-          caption: `${creator} went full throttle and dropped "${topic}" all at once.`,
-        },
-        {
-          id: 'mega2',
-          narrator: `THE SCOPE-CREEP METER JUST EXPLODED.`,
-          sfx: 'KABLAM!',
-          badge: 'LEVEL UP',
-          headline: `Go Big or Go Home`,
-          line1: `Small step? Nope. Meet "${topic}"!`,
-          line2: `I'm impressed—and slightly terrified.`,
-          caption: `${ctx.worldName} leveled up overnight thanks to "${topic}".`,
-        },
-        {
-          id: 'mega3',
-          narrator: `SOMEBODY LOCKED IN AND REFUSED TO BLINK.`,
-          sfx: 'BOOM!',
-          badge: 'MEGA DROP',
-          headline: `Unstoppable Momentum`,
-          line1: `Stand back—dropping "${topic}" right now!`,
-          line2: `Wait, you built ALL of that today?!`,
-          caption: `${creator} unleashed a massive new chapter with "${topic}".`,
-        },
-      ],
-
-      GLOW_UP: [
-        {
-          id: 'glow1',
-          narrator: `MAKEOVER MONTAGE! ${world.toUpperCase()} GOT STYLE.`,
-          sfx: 'SHING!',
-          badge: 'GLOW-UP',
-          headline: `Looking Ridiculously Good`,
-          line1: `Check out "${topic}" now!`,
-          line2: `Okay, that looks absurdly cool.`,
-          caption: `${creator} gave ${ctx.worldName} a serious visual glow-up with "${topic}".`,
-        },
-        {
-          id: 'glow2',
-          narrator: `IF IT DOESN'T SHINE, DOES IT COUNT?`,
-          sfx: 'DAZZLE!',
-          badge: 'STYLE ARC',
-          headline: `Aesthetic Upgrade`,
-          line1: `Polished "${topic}" until it sparkles!`,
-          line2: `Finally—we're ready for the premiere!`,
-          caption: `Fresh polish from ${creator} made "${topic}" pop off the screen.`,
-        },
-        {
-          id: 'glow3',
-          narrator: `SUDDENLY, THE ART BUDGET TRIPLED.`,
-          sfx: 'FLASH!',
-          badge: 'REDESIGN',
-          headline: `Main-Character Energy`,
-          line1: `Gave "${topic}" the VIP treatment!`,
-          line2: `Look at those pixels—cinema!`,
-          caption: `${creator} dialed up the craft with "${topic}".`,
-        },
-        {
-          id: 'glow4',
-          narrator: `NO UGLY CORNERS ALLOWED IN ${world.toUpperCase()}!`,
-          sfx: 'SPARKLE!',
-          badge: 'POLISH',
-          headline: `Detail Obsession`,
-          line1: `Tweaked "${topic}" by two pixels. Perfection.`,
-          line2: `Nobody else sees it, yet I respect it.`,
-          caption: `${creator} tuned every detail of "${topic}" to perfection.`,
-        },
-      ],
-
-      LATE_NIGHT_DELUSION: [
-        {
-          id: 'night1',
-          narrator: `${clock}. SLEEP HAS LEFT THE CHAT.`,
-          sfx: `${clock}!`,
-          badge: 'NIGHT SHIFT',
-          headline: `Coded Under Moonlight`,
-          line1: `Tweaking "${topic}"... wait, is that the sun?`,
-          line2: `Go to bed! Wait—that's actually genius.`,
-          caption: `While the city snored at ${clock}, ${creator} conjured "${topic}".`,
-        },
-        {
-          id: 'night2',
-          narrator: `${clock}. PURE CAFFEINE & WILLPOWER.`,
-          sfx: 'YAWN!',
-          badge: 'AFTER DARK',
-          headline: `Midnight Breakthrough`,
-          line1: `No sleep until "${topic}" works!`,
-          line2: `That's cup four... hang in there!`,
-          caption: `Late-night inspiration struck ${creator} to pull off "${topic}".`,
-        },
-        {
-          id: 'night3',
-          narrator: `${clock}. "JUST ONE MORE MINUTE..."`,
-          sfx: 'ZZZAP!',
-          badge: 'NIGHT OWL',
-          headline: `The 2 AM Genius Hour`,
-          line1: `Trust me—"${topic}" makes total sense at ${clock}!`,
-          line2: `Future us is gonna have questions.`,
-          caption: `${creator} refused to log off until "${topic}" landed.`,
-        },
-        {
-          id: 'night4',
-          narrator: `${clock}. ONLY OWLS & CODERS AWAKE.`,
-          sfx: 'SIP!',
-          badge: 'LATE SHIFT',
-          headline: `Nocturnal Magic`,
-          line1: `Finished "${topic}" before dawn!`,
-          line2: `Legendary. Now please close the laptop.`,
-          caption: `Under glowing monitors at ${clock}, ${creator} shipped "${topic}".`,
-        },
-      ],
-
-      BOSS_BUG: [
-        {
-          id: 'bug1',
-          narrator: `PEACE LASTED FIVE MINUTES. THEN...`,
-          sfx: 'KRA-POW!',
-          badge: 'BUG BATTLE',
-          headline: `Ambush in ${world}`,
-          line1: `Nobody panic! Wrestling "${topic}" now!`,
-          line2: `Watch out—it's fighting back!`,
-          caption: `Chaos hit "${topic}" until ${creator} jumped in to squash the glitch.`,
-        },
-        {
-          id: 'bug2',
-          narrator: `SURELY NOTHING CAN GO WRONG. (IT DID.)`,
-          sfx: 'SMASH!',
-          badge: 'PLOT TWIST',
-          headline: `Attack of the Glitch`,
-          line1: `Found what broke "${topic}"! Take THIS!`,
-          line2: `Please tell me that's the last one...`,
-          caption: `A sneaky bug ambushed "${topic}", sparking a rescue mission by ${creator}.`,
-        },
-        {
-          id: 'bug3',
-          narrator: `RED ALERT! GREMLINS IN THE MACHINE!`,
-          sfx: 'BONK!',
-          badge: 'RESCUE OP',
-          headline: `Emergency Bug Hunt`,
-          line1: `Gotcha! "${topic}" is behaving again!`,
-          line2: `Act natural—nobody saw a thing.`,
-          caption: `${creator} hunted down the gremlin messing with "${topic}".`,
-        },
-        {
-          id: 'bug4',
-          narrator: `IT WORKED ON MY MACHINE! UNTIL NOW.`,
-          sfx: 'WHACK!',
-          badge: 'GLITCH DUEL',
-          headline: `Squash & Roll`,
-          line1: `Caught the sneaky bug in "${topic}"!`,
-          line2: `Wait—did we check the other corner too?`,
-          caption: `${creator} cornered a stubborn glitch inside "${topic}".`,
-        },
-      ],
-
-      TINY_PANIC_FIX: [
-        {
-          id: 'tiny1',
-          narrator: `TINY OOPSIE. NINJA-FAST RESCUE.`,
-          sfx: 'SNIP!',
-          badge: 'QUICK SAVE',
-          headline: `Shhh... Tell No One`,
-          line1: `Tiny slip in "${topic}". Fixed it fast!`,
-          line2: `Your secret is safe. Mostly.`,
-          caption: `${creator} pulled off a lightning-quick rescue on "${topic}".`,
-        },
-        {
-          id: 'tiny2',
-          narrator: `ONE STUBBORN LINE. MAXIMUM DRAMA.`,
-          sfx: 'ZING!',
-          badge: 'CLUTCH FIX',
-          headline: `Surgical Precision`,
-          line1: `THAT was what broke "${topic}"?!`,
-          line2: `Classic. Let's never speak of it again.`,
-          caption: `One surgical tweak by ${creator} saved "${topic}".`,
-        },
-      ],
-
-      REWRITE_MADNESS: [
-        {
-          id: 'rew1',
-          narrator: `REBUILDING THE PLANE MID-FLIGHT!`,
-          sfx: 'KA-BOOM!',
-          badge: 'OVERHAUL',
-          headline: `Tearing Down the Walls`,
-          line1: `Hold on—rebuilding "${topic}" right now!`,
-          line2: `Shouldn't we land the plane first?!`,
-          caption: `Bold move: ${creator} shook up the blueprint to reinvent "${topic}".`,
-        },
-        {
-          id: 'rew2',
-          narrator: `OUT WITH THE OLD. BRACE FOR IMPACT!`,
-          sfx: 'WHOOSH!',
-          badge: 'REINVENTION',
-          headline: `The Great Rewire`,
-          line1: `Trust me—"${topic}" is about to fly!`,
-          line2: `Everything is floating!! Good luck!`,
-          caption: `${creator} fearlessly reshaped "${topic}" mid-flight.`,
-        },
-        {
-          id: 'rew3',
-          narrator: `BLUEPRINTS TORN UP. ROUND TWO BEGINS!`,
-          sfx: 'CRACK!',
-          badge: 'REBOOT',
-          headline: `Bigger, Faster, Cleaner`,
-          line1: `We can do "${topic}" ten times smarter!`,
-          line2: `Hold my coffee—I'm grabbing a helmet!`,
-          caption: `${creator} tore up the first draft to supercharge "${topic}".`,
-        },
-      ],
-
-      THANOS_DELETE: [
-        {
-          id: 'del1',
-          narrator: `MARIE KONDO WALKED IN & CHOSE VIOLENCE.`,
-          sfx: 'SNAP!',
-          badge: 'THE PURGE',
-          headline: `Does This Spark Joy? Nope.`,
-          line1: `Bye, dead weight! "${topic}" travels light.`,
-          line2: `Wait—am I safe?! Tell me I'm safe!`,
-          caption: `${creator} fearlessly swept away old baggage around "${topic}".`,
-        },
-        {
-          id: 'del2',
-          narrator: `SPRING CLEANING WITH A CHAINSAW.`,
-          sfx: 'POOF!',
-          badge: 'TRIMMED',
-          headline: `Vanished Into Thin Air`,
-          line1: `Trimmed the clutter out of "${topic}"!`,
-          line2: `So much room for activities now!`,
-          caption: `${creator} ruthlessly pruned old weight from "${topic}".`,
-        },
-      ],
-
-      EMERGENCY_REWIND: [
-        {
-          id: 'rev1',
-          narrator: `RECORD SCRATCH. PRETEND THAT NEVER HAPPENED.`,
-          sfx: 'CTRL+Z!',
-          badge: 'PLOT TWIST',
-          headline: `Turn the Car Around!`,
-          line1: `ABORT! Hit rewind on "${topic}" NOW!`,
-          line2: `Backing up at 90 miles per hour!`,
-          caption: `Plot twist! ${creator} slammed the brakes and rewound "${topic}".`,
-        },
-      ],
-
-      SAFETY_NET: [
-        {
-          id: 'safe1',
-          narrator: `FOOL ME ONCE, BUG. RAISE THE SHIELDS!`,
-          sfx: 'CLANG!',
-          badge: 'ARMOR UP',
-          headline: `Locking the Gates`,
-          line1: `Armoring "${topic}"—nothing gets past us!`,
-          line2: `Finally, some peace and quiet!`,
-          caption: `${creator} reinforced ${ctx.worldName} around "${topic}".`,
-        },
-        {
-          id: 'safe2',
-          narrator: `TURBO BOOSTERS ENGAGED!`,
-          sfx: 'NYOOM!',
-          badge: 'TURBO',
-          headline: `Need for Speed`,
-          line1: `Tuned "${topic}"—watch how smooth it flies!`,
-          line2: `Whoa, my cape is flapping!`,
-          caption: `${creator} tuned "${topic}" for silky-smooth performance.`,
-        },
-      ],
-
-      FINALE_LAUNCH: [
-        {
-          id: 'fin1',
-          narrator: `AGAINST ALL ODDS... IT ACTUALLY WORKED!`,
-          sfx: 'SHIP IT!',
-          badge: 'FINALE',
-          headline: `Mission Accomplished`,
-          line1: `"${topic}" is LIVE! Pop the confetti!`,
-          line2: `Zero fires?! We really pulled it off!`,
-          caption: `What a ride—${creator} capped this saga with "${topic}".`,
-        },
-      ],
-
-      ADVENTURE_BEAT: [
-        {
-          id: 'adv1',
-          narrator: `PLOT TWIST—A NEW POWER UNLOCKED!`,
-          sfx: 'ZOOM!',
-          badge: 'NEW POWER',
-          headline: `Unlocking New Powers`,
-          line1: `Check this out—just unlocked "${topic}"!`,
-          line2: `Now things are getting interesting!`,
-          caption: `${creator} pushed the story forward by adding "${topic}".`,
-        },
-        {
-          id: 'adv2',
-          narrator: `NO BRAKES ON THIS TRAIN!`,
-          sfx: 'BAM!',
-          badge: 'MOMENTUM',
-          headline: `Full Steam Ahead`,
-          line1: `Wired up "${topic}"—ready to test it?`,
-          line2: `Floor it! Let's see what happens!`,
-          caption: `Momentum surged as ${creator} dropped "${topic}" into ${ctx.worldName}.`,
-        },
-        {
-          id: 'adv3',
-          narrator: `MEANWHILE, A WILD IDEA STRUCK...`,
-          sfx: 'DING!',
-          badge: 'EUREKA',
-          headline: `The Lightbulb Moment`,
-          line1: `Wait—what if we add "${topic}"?!`,
-          line2: `Honestly? Best idea all week.`,
-          caption: `A spark of inspiration from ${creator} introduced "${topic}".`,
-        },
-        {
-          id: 'adv4',
-          narrator: `THE STORY JUST LEVELED UP AGAIN!`,
-          sfx: 'WHOOSH!',
-          badge: 'PLOT BEAT',
-          headline: `Next Stop: Greatness`,
-          line1: `Stepping up our game with "${topic}"!`,
-          line2: `Look at us—actually looking like pros!`,
-          caption: `${creator} kept the streak alive with "${topic}".`,
-        },
-        {
-          id: 'adv5',
-          narrator: `NEW CHARACTER ENTERED THE ARENA!`,
-          sfx: 'TA-DA!',
-          badge: 'NEW ALLY',
-          headline: `Expanding the Cast`,
-          line1: `Say hello to "${topic}"!`,
-          line2: `Ooh, this changes everything!`,
-          caption: `${ctx.worldName} grew richer as ${creator} brought in "${topic}".`,
-        },
-        {
-          id: 'adv6',
-          narrator: `WAIT A SECOND—IT ACTUALLY CLICKED!`,
-          sfx: 'CLICK!',
-          badge: 'BREAKTHROUGH',
-          headline: `Pieces Falling Into Place`,
-          line1: `Hooked up "${topic}" on the first try!`,
-          line2: `First try?! Buy a lottery ticket!`,
-          caption: `Everything clicked into place as ${creator} wired up "${topic}".`,
-        },
-        {
-          id: 'adv7',
-          narrator: `ANOTHER SIDE-QUEST BECOMES MAIN PLOT.`,
-          sfx: 'SWOOSH!',
-          badge: 'SIDE QUEST',
-          headline: `The Detour That Worked`,
-          line1: `Got distracted and built "${topic}"!`,
-          line2: `Best distraction we've had all month.`,
-          caption: `A playful detour by ${creator} gifted ${ctx.worldName} "${topic}".`,
-        },
-        {
-          id: 'adv8',
-          narrator: `THE CROWD GOES WILD!`,
-          sfx: 'WOO!',
-          badge: 'CROWD PLEASER',
-          headline: `Fan Favorite Drop`,
-          line1: `Everyone asked for "${topic}"—here it is!`,
-          line2: `Standing ovation from the whole team!`,
-          caption: `${creator} delivered a crowd-pleasing upgrade with "${topic}".`,
-        },
-        {
-          id: 'adv9',
-          narrator: `DEEP IN THE WORKSHOP, SPARKS FLEW...`,
-          sfx: 'BZZT!',
-          badge: 'INVENTION',
-          headline: `Mad Scientist Hour`,
-          line1: `Beheld my latest gadget: "${topic}"!`,
-          line2: `Does it explode? No? Then I love it!`,
-          caption: `${creator} tinkered up a clever upgrade for "${topic}".`,
-        },
-        {
-          id: 'adv10',
-          narrator: `THE FINAL STRETCH IS IN SIGHT!`,
-          sfx: 'DASH!',
-          badge: 'SPRINT',
-          headline: `Eyes on the Prize`,
-          line1: `One step closer—"${topic}" is locked in!`,
-          line2: `Keep pushing, we're almost there!`,
-          caption: `${creator} kept the sprint rolling with "${topic}".`,
-        },
-      ],
-    };
-
-    const chosen = pickUnique(templates[beat] || templates.ADVENTURE_BEAT, usedTemplates, seed);
-    const dialogue = [{ speaker: h1, text: chosen.line1 }];
-    if (h2) dialogue.push({ speaker: h2, text: chosen.line2 });
-    const richCaption = bodyDetail && bodyDetail.length > 22
-      ? `${chosen.caption} (${bodyDetail})`
-      : chosen.caption;
-
-    return {
-      sceneType,
-      scene,
-      sfx: chosen.sfx,
-      badge: chosen.badge,
-      narratorBox: chosen.narrator,
-      headline: chosen.headline,
-      caption: richCaption,
-      speechBubble: chosen.line1,
-      dialogue,
-    };
-  }
-
-  // Distinct, escalating Arc Titles for up to 12 full Comic Arcs!
-  const ARC_FLAVORS = [
-    { name: 'THE RISING SPARK', sub: 'Early experiments start catching real momentum' },
-    { name: 'INTO THE WILD', sub: 'New features multiply faster than anyone planned' },
-    { name: 'PLOT TWIST VALLEY', sub: 'Unexpected detours that somehow made it better' },
-    { name: 'THE WORKSHOP MONTAGE', sub: 'Sparks flying, ideas clicking into place' },
-    { name: 'THE TURNING POINT', sub: 'When a side project starts feeling unstoppable' },
-    { name: 'CHAOS & COFFEE', sub: 'Bold bets, late nights, and fearless tweaks' },
-    { name: 'THE GLOW-UP ARC', sub: 'Sharpening the look, feel, and magic' },
-    { name: 'THE FINAL GAUNTLET', sub: 'Last-minute surprises before the finish line' },
-    { name: 'ALL HANDS ON DECK', sub: 'Pulling every thread together for launch' },
-    { name: 'BEYOND THE HORIZON', sub: 'Pushing past the original dream' },
+  // =========================================================================
+  // DIRECTOR ANTI-REPEAT STATE
+  // =========================================================================
+  const ALL_SETTINGS = [
+    'rooftop_sunrise', 'blueprint_lab', 'neon_cyber_alley', 'pixel_arcade',
+    'city_highway', 'harbor_ocean', 'forest_trail', 'cosmic_space',
+    'server_bunker', 'storm_cliff', 'volcano_forge', 'command_bridge',
+    'midnight_desk', 'launch_pad', 'time_vortex', 'shattered_void',
+  ];
+  const ALL_MOODS = [
+    'golden_hour', 'electric_violet', 'mint_fresh', 'sunset_coral',
+    'acid_cyber', 'ocean_breeze', 'amber_workshop', 'crimson_alert',
+    'midnight_neon', 'noir_ink',
   ];
 
-  function craftActTitle(actIdx, totalActs, commits, worldName, usedActTitles = new Set()) {
-    const short = shortWorld(worldName).toUpperCase();
-    const roman = ROMAN[actIdx] || String(actIdx + 1);
-    const fixes = commits.filter((c) => c.isFix).length;
-    const nights = commits.filter((c) => c.isLateNight).length;
-    const deleted = commits.reduce((s, c) => s + (c.deleted || 0), 0);
-    const added = commits.reduce((s, c) => s + (c.added || 0), 0);
-
-    if (actIdx === 0) {
-      return {
-        title: `ARC ${roman}: WELCOME TO ${short}`,
-        subtitle: 'Big dreams, bold experiments, and the first spark of magic',
-      };
-    }
-    if (actIdx === totalActs - 1) {
-      return {
-        title: `ARC ${roman}: THE GRAND SHOWDOWN`,
-        subtitle: 'Everything clicks together—with just enough chaos to keep it thrilling',
-      };
-    }
-
-    // Use dynamic thematic arc titles without repeating them!
-    if (deleted > added * 0.9 && deleted > 100 && !usedActTitles.has('declutter')) {
-      usedActTitles.add('declutter');
-      return { title: `ARC ${roman}: THE GREAT DECLUTTERING`, subtitle: 'Old ideas vanished so the real hero could shine' };
-    }
-    if (fixes >= 2 && !usedActTitles.has('glitches')) {
-      usedActTitles.add('glitches');
-      return { title: `ARC ${roman}: REVENGE OF THE GLITCHES`, subtitle: 'Just when it seemed safe, the bugs fought back' };
-    }
-    if (nights >= 2 && !usedActTitles.has('midnight')) {
-      usedActTitles.add('midnight');
-      return { title: `ARC ${roman}: AFTER-HOURS MADNESS`, subtitle: 'Late-night plots, questionable sleep schedules, brilliant twists' };
-    }
-
-    const flavor = ARC_FLAVORS[(actIdx - 1) % ARC_FLAVORS.length];
+  function createDirectorState() {
     return {
-      title: `ARC ${roman}: ${flavor.name}`,
-      subtitle: flavor.sub,
+      lastSetting: null,
+      lastMood: null,
+      lastComp: null,
+      settingCounts: new Map(),
+      moodCounts: new Map(),
+      compCounts: new Map(),
+      actorCounts: new Map(),
+      usedGags: new Set(),
+      usedActTitles: new Set(),
     };
   }
 
-  function craftCharacterBio(char, worldName) {
-    const nick = cleanNick(char.path, char.basename);
-    if (char.isDeleted) {
-      return `A brave legend of ${worldName} who gave everything before riding off into the sunset.`;
-    }
-    if (char.isProtagonist) {
-      return `The undisputed star of ${worldName}—always in the middle of the action (${char.commits} scenes!).`;
-    }
-    if ((char.fixCommits || 0) >= 2) {
-      return `${nick} survived ${char.fixCommits} wild bug battles and wears every Band-Aid with pride.`;
-    }
-    if ((char.lateNightCommits || 0) >= 2) {
-      return `Does its best work after midnight. Runs on pure caffeine and sheer willpower.`;
-    }
-    return `Trusted scene-stealer in ${worldName}, showing up whenever the plot heats up.`;
+  function pickLeastUsed(candidates, avoidSet, countsMap, seed) {
+    const filtered = candidates.filter((v) => !avoidSet.has(v));
+    const pool = filtered.length ? filtered : candidates;
+    const sorted = [...pool].sort((a, b) => (countsMap.get(a) || 0) - (countsMap.get(b) || 0));
+    const min = countsMap.get(sorted[0]) || 0;
+    const best = sorted.filter((v) => (countsMap.get(v) || 0) === min);
+    const chosen = best[seed % best.length];
+    countsMap.set(chosen, (countsMap.get(chosen) || 0) + 1);
+    return chosen;
   }
 
-  const api = {
-    createDirectorState,
+  function chooseSetting(text, commit, state, pageUsedSettings, seed) {
+    const t = String(text || '').toLowerCase();
+    const cands = [];
+    if (/\b(bus|car|traffic|road|headlight|drive|street|vehicle|ambulance|lane|highway|kerb)\b/.test(t)) cands.push('city_highway');
+    if (/\b(shore|water|ocean|wave|sea|mirror|coast|river|lake|harbor|reflect)\b/.test(t)) cands.push('harbor_ocean');
+    if (/\b(tree|forest|park|leaf|grass|nature|green|wood|garden|flower|pot)\b/.test(t)) cands.push('forest_trail');
+    if (/\b(space|sky|star|moon|dimension|portal|camera|orbit|cloud|planet)\b/.test(t)) cands.push('cosmic_space');
+    if (/\b(pixel|game|arcade|npc|villager|player|actor|level|score|shift|quest|play|sprite)\b/.test(t)) cands.push('pixel_arcade');
+    if (/\b(neon|glow|dark|night|glass|shadow|theme|style|css|ui|bar|hud|font|design)\b/.test(t)) cands.push('neon_cyber_alley', 'blueprint_lab');
+    if (/\b(server|api|chat|socket|auth|db|schema|sync|worker|gateway|network|vercel|live)\b/.test(t)) cands.push('server_bunker', 'command_bridge');
+    if (/\b(perf|gpu|shader|fast|engine|build|compile|forge|core|arch|rebind|control)\b/.test(t)) cands.push('volcano_forge', 'blueprint_lab');
+    if (commit?.isLateNight) cands.push('midnight_desk');
+    if (commit?.isRevert) cands.push('time_vortex');
+    if (commit?.isRelease) cands.push('launch_pad');
+    if (cands.length < 3) cands.push(...ALL_SETTINGS);
+
+    const avoid = new Set([state.lastSetting, ...pageUsedSettings]);
+    const chosen = pickLeastUsed(cands, avoid, state.settingCounts, seed);
+    state.lastSetting = chosen;
+    pageUsedSettings.add(chosen);
+    return chosen;
+  }
+
+  function chooseMood(setting, beatRole, state, pageUsedMoods, seed) {
+    let cands = ALL_MOODS;
+    if (beatRole === 'escalation') cands = ['crimson_alert', 'acid_cyber', 'electric_violet', 'sunset_coral'];
+    else if (beatRole === 'reaction') cands = ['noir_ink', 'crimson_alert', 'midnight_neon', 'electric_violet'];
+    else if (beatRole === 'punchline') cands = ['golden_hour', 'mint_fresh', 'amber_workshop', 'ocean_breeze'];
+    else if (setting === 'harbor_ocean') cands = ['ocean_breeze', 'sunset_coral', 'golden_hour'];
+    else if (setting === 'midnight_desk') cands = ['midnight_neon', 'electric_violet', 'acid_cyber'];
+    else if (setting === 'forest_trail') cands = ['mint_fresh', 'golden_hour', 'amber_workshop'];
+
+    const avoid = new Set([state.lastMood, ...pageUsedMoods]);
+    const chosen = pickLeastUsed(cands, avoid, state.moodCounts, seed);
+    state.lastMood = chosen;
+    pageUsedMoods.add(chosen);
+    return chosen;
+  }
+
+  // =========================================================================
+  // 5-PANEL COMEDY EPISODE GENERATOR (Setup → Escalation → Visual Gag → Reaction → Punchline)
+  // =========================================================================
+  function pickEpisodeCommits(arcCommits, panelCount) {
+    if (!arcCommits || arcCommits.length === 0) return [];
+    if (arcCommits.length >= panelCount) {
+      // Score interesting commits, always preserve chronological feel
+      const scored = arcCommits.map((c, idx) => ({
+        c,
+        idx,
+        score:
+          (c.body ? 50 : 0) +
+          (c.isFix || c.isRevert || c.isLateNight || c.isRelease ? 25 : 0) +
+          (c.files?.length > 0 ? 18 : 0) +
+          Math.sqrt(c.churn || 1),
+      }));
+      scored.sort((a, b) => b.score - a.score);
+      const chosen = new Set(scored.slice(0, panelCount).map((s) => s.idx));
+      chosen.add(0);
+      chosen.add(arcCommits.length - 1);
+      const sortedIdx = Array.from(chosen).sort((a, b) => a - b);
+      // Trim to panelCount while keeping first and last
+      while (sortedIdx.length > panelCount) {
+        sortedIdx.splice(Math.floor(sortedIdx.length / 2), 1);
+      }
+      return sortedIdx.map((i) => arcCommits[i]);
+    }
+    // Fewer commits than panels in this arc: distribute commits smoothly across the 5 comedic beats!
+    const out = [];
+    for (let i = 0; i < panelCount; i++) {
+      const idx = Math.min(arcCommits.length - 1, Math.floor((i * arcCommits.length) / panelCount));
+      out.push(arcCommits[idx]);
+    }
+    return out;
+  }
+
+  function craftArcEpisode(arcCommits, ctx, directorState) {
+    const state = directorState || createDirectorState();
+    const cast = ctx.cast || buildStoryCast([], arcCommits, ctx.worldName);
+    const builder = cast.builder.name;
+    const sidekick = cast.sidekick.name;
+    const sidekickType = cast.sidekick.actorType || 'duck';
+    const world = shortWorld(ctx.worldName);
+    const panelCount = ctx.panelCount || 5;
+    const beatCommits = pickEpisodeCommits(arcCommits, panelCount);
+
+    const pageUsedComps = new Set();
+    const pageUsedSettings = new Set();
+    const pageUsedMoods = new Set();
+
+    // Detect the Arc's primary & secondary personified guest stars from the real commits!
+    const arcCorpus = arcCommits.map((c) => `${c.subject || ''} ${c.body || ''}`).join(' ');
+    const leadCommit = beatCommits[0] || arcCommits[0];
+    const crisisCommit = beatCommits.find((c) => c.isFix || c.isRevert) || beatCommits[1] || leadCommit;
+    const guest1 = detectActorFromText(`${crisisCommit?.subject || ''} ${crisisCommit?.body || ''} ${arcCorpus}`, crisisCommit, ctx.actNum * 3);
+    let guest2 = detectActorFromText(`${beatCommits[2]?.subject || ''} ${beatCommits[2]?.body || ''}`, beatCommits[2], ctx.actNum * 7 + 2);
+    if (guest2.actorType === guest1.actorType) {
+      const altType = (cast.ensemble || ['test_inspector', 'server_box', 'coffee_goblin', 'bug_gremlin']).find((t) => t !== guest1.actorType) || 'test_inspector';
+      guest2 = { actorType: altType, name: ENSEMBLE_ARCHETYPES[altType]?.name || 'Inspector Test' };
+    }
+
+    const pickComp = (cands, seed) => {
+      const avoid = new Set([state.lastComp, ...pageUsedComps]);
+      const chosen = pickLeastUsed(cands, avoid, state.compCounts, seed);
+      state.lastComp = chosen;
+      pageUsedComps.add(chosen);
+      return chosen;
+    };
+
+    const panels = [];
+    for (let pIdx = 0; pIdx < panelCount; pIdx++) {
+      const c = beatCommits[pIdx] || leadCommit;
+      const seed = hashStr(`${c?.shortHash || ''}:${ctx.actNum}:${pIdx}:${ctx.worldName}`);
+      const topic = extractTopic(c?.subject);
+      const bodySnip = extractBodySnippet(c?.body);
+      const clock = formatClock(c);
+      const isFirstArcFirstPanel = ctx.actNum === 1 && pIdx === 0;
+      const isFinalPanel = ctx.actNum === ctx.totalActs && pIdx === panelCount - 1;
+      const beatActor = detectActorFromText(`${c?.subject || ''} ${c?.body || ''}`, c, seed);
+
+      let beatRole, comp, actor1, actor2, emotion1, emotion2, narratorBox, headline, newsHeadline, sfx, badge, dialogue, caption;
+
+      if (pIdx === 0) {
+        // BEAT 1: SETUP — Establish the scene & bold overconfidence
+        beatRole = 'setup';
+        comp = pickComp(['establishing_wide', 'two_shot_banter'], seed);
+        const useGuestInSetup = ctx.actNum % 2 === 0;
+        actor1 = useGuestInSetup ? guest1.actorType : 'builder';
+        actor2 = useGuestInSetup ? 'builder' : sidekickType;
+        emotion1 = isFirstArcFirstPanel ? 'celebrating' : 'confident';
+        emotion2 = 'smug';
+        badge = isFirstArcFirstPanel ? 'ORIGIN' : 'SETUP';
+        sfx = isFirstArcFirstPanel ? 'SPARK!' : 'ZOOM!';
+
+        const setupBank = isFirstArcFirstPanel
+          ? [
+              {
+                nar: `DAY ONE IN ${world.toUpperCase()}. ZERO BUGS SO FAR.`,
+                hl: `A Suspiciously Calm Start`,
+                d1: { speaker: builder, text: `We're building "${topic}"! Totally chill weekend project.` },
+                d2: { speaker: sidekick, text: `I am bookmarking that sentence for later.` },
+                cap: bodySnip || `${builder} launched ${ctx.worldName} with dangerous levels of optimism.`,
+              },
+            ]
+          : [
+              {
+                nar: `MEANWHILE, OVER IN ${world.toUpperCase()}...`,
+                hl: `What Could Possibly Go Wrong?`,
+                d1: { speaker: useGuestInSetup ? guest1.name : builder, text: useGuestInSetup ? `Wait—who approved "${topic}" without asking me?!` : `Quick tiny tweak: "${topic}". Five minutes tops!` },
+                d2: { speaker: useGuestInSetup ? builder : sidekick, text: useGuestInSetup ? `Relax! It's 100% safe. Probably.` : `Last time you said five minutes, the sun came up.` },
+                cap: bodySnip || `Confidence was sky-high right before "${topic}" entered the chat.`,
+              },
+              {
+                nar: c?.isLateNight ? `${clock}. SLEEP HAS LEFT THE BUILDING.` : `A PERFECTLY NORMAL DAY IN ${world.toUpperCase()}...`,
+                hl: `Bold Ideas Only`,
+                d1: { speaker: useGuestInSetup ? guest1.name : builder, text: useGuestInSetup ? `Hey! Why is "${topic}" vibrating like that?` : `Hear me out: let's add "${topic}" right now!` },
+                d2: { speaker: useGuestInSetup ? builder : sidekick, text: useGuestInSetup ? `That's not vibrating, that's... enthusiasm.` : `My fan speed just doubled just hearing that.` },
+                cap: bodySnip || `${builder} pitched "${topic}" while everyone braced for impact.`,
+              },
+            ];
+        const g = setupBank[seed % setupBank.length];
+        narratorBox = g.nar; headline = g.hl; dialogue = [g.d1, g.d2]; caption = g.cap;
+      } else if (pIdx === 1) {
+        // BEAT 2: ESCALATION — Personified Chaos Character Bursts In!
+        beatRole = 'escalation';
+        comp = pickComp(['action_chase', 'vs_clash', 'crowd_chaos'], seed);
+        actor1 = beatActor.actorType;
+        actor2 = pIdx % 2 === 1 ? (guest2.actorType !== actor1 ? guest2.actorType : sidekickType) : 'builder';
+        const sp1 = beatActor.name;
+        const sp2 = actor2 === 'builder' ? builder : actor2 === sidekickType ? sidekick : guest2.name;
+        emotion1 = 'fierce';
+        emotion2 = 'panicked';
+        badge = c?.isFix ? 'CHAOS ERUPTS' : 'ESCALATION';
+        sfx = c?.isFix ? 'KRA-POW!' : 'NYOOM!';
+
+        const escBank = [
+          {
+            nar: `30 SECONDS LATER: TOTAL ENSEMBLE CHAOS.`,
+            hl: `${sp1} Enters Uninvited`,
+            d1: { speaker: sp1, text: `SURPRISE! "${topic}" just woke me up and I'm furious!` },
+            d2: { speaker: sp2, text: `HEY! Get back here—who gave you physics?!` },
+            cap: bodySnip || `${sp1} immediately turned "${topic}" into a high-speed emergency.`,
+          },
+          {
+            nar: `PLOT TWIST! NOBODY TESTED THIS PART!`,
+            hl: `Red Alert Over "${topic}"`,
+            d1: { speaker: sp1, text: `Rules? Where we're going, "${topic}" needs NO rules!` },
+            d2: { speaker: sp2, text: `Somebody grab the fire extinguisher and the debugger!` },
+            cap: bodySnip || `Things escalated fast once ${sp1} discovered "${topic}".`,
+          },
+          {
+            nar: `AND THEN EVERYTHING HAPPENED AT ONCE.`,
+            hl: `The Great "${topic}" Pile-Up`,
+            d1: { speaker: sp1, text: `If "${topic}" breaks one more law of nature, I quit!` },
+            d2: { speaker: sp2, text: `Too late—the crowd already saw it!` },
+            cap: bodySnip || `${sp1} and ${sp2} collided head-first over "${topic}".`,
+          },
+        ];
+        const g = escBank[seed % escBank.length];
+        narratorBox = g.nar; headline = g.hl; dialogue = [g.d1, g.d2]; caption = g.cap;
+      } else if (pIdx === 2) {
+        // BEAT 3: VISUAL GAG / BREAKING NEWS / SPOTLIGHT / MIRROR!
+        beatRole = 'gag';
+        comp = pickComp(['breaking_news_tv', 'object_spotlight', 'reflection_mirror', 'silhouette_dramatic'], seed);
+        actor1 = guest1.actorType === 'builder' ? 'bug_gremlin' : guest1.actorType;
+        actor2 = null;
+        emotion1 = comp === 'breaking_news_tv' ? 'shocked' : 'smug';
+        badge = comp === 'breaking_news_tv' ? 'BREAKING NEWS' : 'PLOT TWIST';
+        sfx = comp === 'silhouette_dramatic' ? 'DUN DUN!' : 'WHOA!';
+
+        const headlineTopic = topic.toUpperCase();
+        newsHeadline = `${guest1.name.toUpperCase()} CAUGHT IN "${headlineTopic}" SCANDAL!`;
+        const isDocDump = /\b(MILESTONES|HANDOFF|GAME_INFO|README|CHANGELOG|TODO)\b|;/.test(bodySnip);
+        const gagBank = [
+          {
+            nar: `FRONT-PAGE DISASTER IN ${world.toUpperCase()}!`,
+            hl: `Extra! Extra! "${topic}" Goes Rogue!`,
+            d1: { speaker: guest1.name, text: (bodySnip && !isDocDump) ? bodySnip.slice(0, 74) : `Witnesses confirm "${topic}" looked fine until anybody actually watched it!` },
+            cap: (bodySnip && !isDocDump) ? bodySnip : `Local press ran a special edition on "${topic}".`,
+          },
+          {
+            nar: `WAIT... LOOK CLOSER AT "${headlineTopic}"...`,
+            hl: `Wait, Is That Supposed To Do That?`,
+            d1: { speaker: guest1.name, text: `In my defense, nobody explicitly coded me NOT to do this!` },
+            cap: bodySnip || `${guest1.name} proudly claimed "${topic}" was a feature, not a bug.`,
+          },
+          {
+            nar: `DRAMATIC SPOTLIGHT ON THE REAL CULPRIT.`,
+            hl: `The Culprit Speaks Out`,
+            d1: { speaker: guest1.name, text: `One tiny line in "${topic}" and I'm suddenly the main character!` },
+            cap: bodySnip || `${guest1.name} stole the entire spotlight during "${topic}".`,
+          },
+        ];
+        const g = gagBank[seed % gagBank.length];
+        narratorBox = g.nar; headline = g.hl; dialogue = [g.d1]; caption = g.cap;
+      } else if (pIdx === 3) {
+        // BEAT 4: DRAMATIC REACTION BEAT (Extreme Close-Up Eyes or Over-the-Shoulder!)
+        beatRole = 'reaction';
+        comp = pickComp(['extreme_closeup_eyes', 'over_shoulder'], seed);
+        const reactor = ctx.actNum % 3 === 0 ? { actorType: sidekickType, name: sidekick }
+          : ctx.actNum % 3 === 1 ? { actorType: 'builder', name: builder }
+          : guest2;
+        actor1 = reactor.actorType;
+        actor2 = comp === 'over_shoulder' ? beatActor.actorType : null;
+        emotion1 = 'shocked';
+        emotion2 = 'smug';
+        badge = 'REACTION';
+        sfx = 'GASP!';
+
+        const reactBank = [
+          {
+            nar: `SILENCE. JUST ONE LOUD SWEAT DROP.`,
+            hl: `The Moment Of Realization`,
+            d1: { speaker: reactor.name, text: `Hold everything... did "${topic}" seriously just do THAT?!` },
+            d2: actor2 ? { speaker: beatActor.name, text: `Yep. And I'd do it again.` } : null,
+            cap: bodySnip || `${reactor.name} stared directly into the abyss of "${topic}".`,
+          },
+          {
+            nar: c?.isLateNight ? `${clock}. ONE EYE TWITCHING.` : `THE BLINK-AND-YOU-MISS-IT REALIZATION.`,
+            hl: `Wait A Second...`,
+            d1: { speaker: reactor.name, text: `Wait... I forgot ONE tiny thing in "${topic}", didn't I?` },
+            d2: actor2 ? { speaker: beatActor.name, text: `Oh, you noticed? Cute.` } : null,
+            cap: bodySnip || `The exact millisecond ${reactor.name} spotted why "${topic}" went sideways.`,
+          },
+        ];
+        const g = reactBank[seed % reactBank.length];
+        narratorBox = g.nar; headline = g.hl;
+        dialogue = g.d2 ? [g.d1, g.d2] : [g.d1];
+        caption = g.cap;
+      } else {
+        // BEAT 5: DEADPAN PUNCHLINE / EPISODE PAYOFF!
+        beatRole = 'punchline';
+        comp = pickComp(isFinalPanel ? ['establishing_wide', 'crowd_chaos'] : ['deadpan_beat', 'two_shot_banter', 'establishing_wide'], seed);
+        const punchStar = isFinalPanel
+          ? { actorType: 'builder', name: builder }
+          : (ctx.actNum % 2 === 0 ? { actorType: sidekickType, name: sidekick } : guest2);
+        actor1 = punchStar.actorType;
+        actor2 = comp === 'deadpan_beat' ? null : (actor1 === 'builder' ? sidekickType : 'builder');
+        const sp2 = actor2 === 'builder' ? builder : sidekick;
+        emotion1 = isFinalPanel ? 'celebrating' : 'deadpan';
+        emotion2 = isFinalPanel ? 'celebrating' : 'tired';
+        badge = isFinalPanel ? 'SEASON FINALE' : 'PUNCHLINE';
+        sfx = isFinalPanel ? 'SHIP IT!' : 'BA-DUM!';
+
+        const punchBank = isFinalPanel
+          ? [
+              {
+                nar: `EVERYTHING WORKS. NOBODY BREATHE OR TOUCH ANYTHING.`,
+                hl: `Ship It Before It Notices!`,
+                d1: { speaker: builder, text: `We did it! "${topic}" is live and nothing is on fire!` },
+                d2: { speaker: sidekick, text: `Quick—close the laptop before the next 2 AM idea hits!` },
+                cap: bodySnip || `${ctx.worldName} crossed the finish line with zero survivors bored.`,
+              },
+            ]
+          : [
+              {
+                nar: `FIXED. (MOSTLY. DON'T CHECK THE LOGS.)`,
+                hl: `Problem "Solved"`,
+                d1: { speaker: punchStar.name, text: `Okay, "${topic}" works now. Nobody ask how.` },
+                d2: actor2 ? { speaker: sp2, text: `Great! Only 47 side-quests left!` } : null,
+                cap: bodySnip || `Crisis patched! ${ctx.worldName} lived to break another day.`,
+              },
+              {
+                nar: `A HARD-EARNED VICTORY IN ${world.toUpperCase()}.`,
+                hl: `100% Intentional`,
+                d1: { speaker: punchStar.name, text: `Honestly? "${topic}" turned out even funnier than planned.` },
+                d2: actor2 ? { speaker: sp2, text: `That's one word for it.` } : null,
+                cap: bodySnip || `Another chapter closed in ${ctx.worldName}'s chaotic saga.`,
+              },
+              {
+                nar: `STATUS: WORKING. CONFIDENCE: QUESTIONABLE.`,
+                hl: `Ship It & Pray`,
+                d1: { speaker: punchStar.name, text: `Zero errors on "${topic}"! Wait—let me not jinx it.` },
+                d2: actor2 ? { speaker: sp2, text: `Too late. Next page!` } : null,
+                cap: bodySnip || `${punchStar.name} declared victory right before turning the page.`,
+              },
+            ];
+        const g = punchBank[seed % punchBank.length];
+        narratorBox = g.nar; headline = g.hl;
+        dialogue = g.d2 ? [g.d1, g.d2] : [g.d1];
+        caption = g.cap;
+      }
+
+      const setting = chooseSetting(`${c?.subject || ''} ${c?.body || ''} ${ctx.worldName}`, c, state, pageUsedSettings, seed >>> 2);
+      const mood = chooseMood(setting, beatRole, state, pageUsedMoods, seed >>> 5);
+      const topFiles = (c?.files || []).slice(0, 3).map((f) => f.path || f);
+
+      panels.push({
+        id: `panel-${ctx.actNum}-${pIdx + 1}`,
+        chapterNumber: ctx.actNum,
+        beatRole,
+        type: beatRole.toUpperCase(),
+        scene: {
+          composition: comp,
+          setting,
+          mood,
+          actor1,
+          actor2,
+          emotion: emotion1,
+          emotion2,
+        },
+        newsHeadline: comp === 'breaking_news_tv' ? newsHeadline : undefined,
+        sfx,
+        badge,
+        narratorBox,
+        headline,
+        caption,
+        speechBubble: dialogue[0]?.text || '',
+        dialogue,
+        speakerFile: topFiles[0] || null,
+        commitHash: c?.shortHash || '0000000',
+        author: c?.author || builder,
+        date: c?.dateLabel || '',
+        hour: c?.hour ?? 12,
+        added: c?.added || 0,
+        deleted: c?.deleted || 0,
+        filesChanged: (c?.files || []).length || 1,
+        featuredFiles: topFiles,
+        rawMessage: c?.subject || '',
+        commitBody: c?.body || '',
+      });
+    }
+
+    return panels;
+  }
+
+  // =========================================================================
+  // COMEDIC ARC TITLES (Zero dry git jargon!)
+  // =========================================================================
+  function craftActTitle(actIndex, totalActs, commits, worldName, usedTitles) {
+    const roman = ROMAN[actIndex] || String(actIndex + 1);
+    const shortW = shortWorld(worldName);
+    const fixes = commits.filter((c) => c.isFix).length;
+    const late = commits.filter((c) => c.isLateNight).length;
+    const deleted = commits.reduce((s, c) => s + (c.deleted || 0), 0);
+    const added = commits.reduce((s, c) => s + (c.added || 0), 0);
+    const corpus = commits.map((c) => `${c.subject || ''} ${c.body || ''}`).join(' ').toLowerCase();
+    const seed = hashStr(`${actIndex}:${worldName}:${commits[0]?.shortHash || ''}`);
+
+    const pick = (list) => {
+      for (let i = 0; i < list.length; i++) {
+        const item = list[(seed + i) % list.length];
+        if (!usedTitles || !usedTitles.has(item.t)) {
+          if (usedTitles) usedTitles.add(item.t);
+          return item;
+        }
+      }
+      return list[seed % list.length];
+    };
+
+    if (actIndex === 0) {
+      const c = pick([
+        { t: `The "Quick Weekend Idea"`, s: `How ${shortW} began with suspicious optimism` },
+        { t: `Day One, Zero Brakes`, s: `Blank canvas, giant dreams, zero sleep scheduled` },
+      ]);
+      return { title: `ARC ${roman}: ${c.t.toUpperCase()}`, subtitle: c.s };
+    }
+    if (actIndex === totalActs - 1) {
+      const c = pick([
+        { t: `Ship It Before It Blinks`, s: `Final polish, dramatic sirens, and victory laps` },
+        { t: `The Grand Finale (For Now)`, s: `${shortW} goes live while nobody dares touch main` },
+      ]);
+      return { title: `ARC ${roman}: ${c.t.toUpperCase()}`, subtitle: c.s };
+    }
+    if (/\b(bus|traffic|ambulance|vehicle|car|headlight|road)\b/.test(corpus)) {
+      const c = pick([
+        { t: `License Revoked`, s: `Vehicles learn physics, kerb loops, and questionable manners` },
+        { t: `Rush Hour Riot`, s: `Buses, ambulances, and pedestrians negotiate peace` },
+      ]);
+      return { title: `ARC ${roman}: ${c.t.toUpperCase()}`, subtitle: c.s };
+    }
+    if (/\b(water|shore|mirror|reflect|sky|cloud|moon|shadow|shader|gpu|flicker)\b/.test(corpus)) {
+      const c = pick([
+        { t: `Mirror, Mirror, Why The Holes?`, s: `Reflections, skies, and one deeply stressed GPU` },
+        { t: `The GPU Screams In 4K`, s: `Visual glow-ups at the expense of laptop fans` },
+      ]);
+      return { title: `ARC ${roman}: ${c.t.toUpperCase()}`, subtitle: c.s };
+    }
+    if (deleted > added * 1.1 && deleted > 100) {
+      const c = pick([
+        { t: `Spring Cleaning With A Chainsaw`, s: `Hundreds of old lines vanish dramatically` },
+        { t: `Ghosts Of Branches Past`, s: `Deleting code feels terrifyingly good` },
+      ]);
+      return { title: `ARC ${roman}: ${c.t.toUpperCase()}`, subtitle: c.s };
+    }
+    if (late >= 2) {
+      const c = pick([
+        { t: `The 2 AM Espresso Syndicate`, s: `Questionable choices made while the city snored` },
+        { t: `Sleep Is For Tomorrow`, s: `Glowing monitors and suspiciously confident fixes` },
+      ]);
+      return { title: `ARC ${roman}: ${c.t.toUpperCase()}`, subtitle: c.s };
+    }
+    if (fixes >= Math.max(2, Math.ceil(commits.length * 0.4))) {
+      const c = pick([
+        { t: `Whack-A-Bug Championship`, s: `Squash one gremlin, two more demand screen time` },
+        { t: `Who Touched Production?!`, s: `Emergency patches, sirens, and suspiciously calm lies` },
+      ]);
+      return { title: `ARC ${roman}: ${c.t.toUpperCase()}`, subtitle: c.s };
+    }
+    const general = pick([
+      { t: `Scope Creep Enters The Chat`, s: `"Just one small feature" spirals gloriously out of control` },
+      { t: `Plot Twist Alley`, s: `New mechanics arrive and immediately break old assumptions` },
+      { t: `The Makeover Montage`, s: `${shortW} gets style, attitude, and extra drama` },
+      { t: `Inspector Test Arrives`, s: `Edge cases get caught red-handed at the gate` },
+      { t: `Hold My Coffee, Watch This`, s: `Ambitious upgrades land with maximum theatrics` },
+      { t: `Side-Quest Mania`, s: `Distractions turn into everyone's favorite features` },
+    ]);
+    return { title: `ARC ${roman}: ${general.t.toUpperCase()}`, subtitle: general.s };
+  }
+
+  function craftCharacterBio(charObj, worldName) {
+    const shortW = shortWorld(worldName);
+    if (charObj.isDeleted) return `Lived fast across ${charObj.commits} commits before getting dramatically written out of ${shortW}.`;
+    if (charObj.isProtagonist) return `The main stage of ${shortW} — starred in ${charObj.commits} commits and survived ${charObj.fixCommits} emergencies.`;
+    if (charObj.lateNightCommits >= 2) return `Thrives strictly after midnight across ${charObj.commits} commits in ${shortW}.`;
+    if (charObj.fixCommits >= 2) return `Magnet for chaos — patched ${charObj.fixCommits} times while keeping ${shortW} standing.`;
+    return `Reliable supporting cast member across ${charObj.commits} scenes of ${shortW}.`;
+  }
+
+  global.StoryCraft = {
+    humanizeRepoWorld,
     extractReadmePitch,
     buildStoryCast,
-    cleanNick,
-    humanizeRepoWorld,
-    extractTopic,
-    craftPanelStory,
+    createDirectorState,
+    detectActorFromText,
+    craftArcEpisode,
     craftActTitle,
     craftCharacterBio,
+    ENSEMBLE_ARCHETYPES,
   };
-
-  global.StoryCraft = api;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = api;
-  }
 })(typeof window !== 'undefined' ? window : globalThis);

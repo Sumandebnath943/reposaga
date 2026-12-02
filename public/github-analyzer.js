@@ -63,7 +63,7 @@
     const ref = parseGitHubRef(input);
     if (!ref) throw new Error('Enter a GitHub repo like "owner/repo" or "https://github.com/owner/repo".');
 
-    const cacheKey = `reposaga_gh_v4_${ref.owner.toLowerCase()}/${ref.repo.toLowerCase()}`;
+    const cacheKey = `reposaga_gh_v5b_${ref.owner.toLowerCase()}/${ref.repo.toLowerCase()}`;
     try {
       const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
       if (cached && Date.now() - cached.ts < 60 * 60 * 1000 && cached.story) {
@@ -326,83 +326,26 @@
     });
 
     const worldPitch = global.StoryCraft.extractReadmePitch(readme, repoInfo.description || pkgDescription);
-    const cast = global.StoryCraft.buildStoryCast(authors, commits, worldName);
+    const cast = global.StoryCraft.buildStoryCast(authors, commits, worldName, readme);
 
     const directorState = global.StoryCraft.createDirectorState();
-    let globalPanelIdx = 0;
-    const castFallbackPaths = characters.map((c) => c.path);
 
     const chapters = rawChapters.map((chCommits, chIdx) => {
       const chNum = chIdx + 1;
-      const scored = chCommits.map((c, idx) => ({
-        c,
-        idx,
-        score: (c.body ? 45 : 0) + (c.files.length > 0 ? 35 : 0) + (c.isFix || c.isRevert || c.isLateNight || c.isRefactor ? 20 : 0) + Math.sqrt(c.churn || 1),
-      }));
-      scored.sort((a, b) => b.score - a.score);
-      const desired = chCommits.length >= 3 ? (chIdx === 0 || chIdx === rawChapters.length - 1 ? 3 : 2) : chCommits.length;
-      const chosenSet = new Set(scored.slice(0, desired).map((s) => s.idx));
-      if (chNum === 1) chosenSet.add(0);
-      if (chNum === rawChapters.length) chosenSet.add(chCommits.length - 1);
-      const picked = Array.from(chosenSet)
-        .sort((a, b) => a - b)
-        .slice(0, 3)
-        .map((i) => chCommits[i]);
-
-      const panels = picked.map((c, pIdx) => {
-        let topFiles = c.files.slice(0, 3).map((f) => f.path);
-        if (topFiles.length === 0 && castFallbackPaths.length > 0) {
-          const a = castFallbackPaths[(globalPanelIdx) % castFallbackPaths.length];
-          const b = castFallbackPaths[(globalPanelIdx + 1) % castFallbackPaths.length];
-          topFiles = b && b !== a ? [a, b] : [a];
-        }
-        const isFirstPanel = chNum === 1 && pIdx === 0;
-        const isFinalPanel = chNum === rawChapters.length && pIdx === picked.length - 1;
-
-        const crafted = global.StoryCraft.craftPanelStory(
-          c,
-          {
-            worldName,
-            cast,
-            actNum: chNum,
-            totalActs: rawChapters.length,
-            isFirstPanel,
-            isFinalPanel,
-            topFiles,
-            panelIndex: globalPanelIdx++,
-          },
-          directorState
-        );
-
-        const pid = `panel-${chNum}-${pIdx + 1}`;
-        panelByCommit.set(c.shortHash, pid);
-
-        return {
-          id: pid,
-          chapterNumber: chNum,
-          type: crafted.sceneType,
-          scene: crafted.scene,
-          layout: picked.length === 1 || (picked.length === 3 && pIdx === 0) ? 'wide' : 'normal',
-          sfx: crafted.sfx,
-          badge: crafted.badge,
-          narratorBox: crafted.narratorBox,
-          headline: crafted.headline,
-          caption: crafted.caption,
-          speechBubble: crafted.speechBubble,
-          dialogue: crafted.dialogue,
-          speakerFile: topFiles[0] || null,
-          commitHash: c.shortHash,
-          author: c.author,
-          date: c.dateLabel,
-          hour: c.hour,
-          added: c.added,
-          deleted: c.deleted,
-          filesChanged: c.files.length || 1,
-          featuredFiles: topFiles,
-          rawMessage: c.subject,
-          commitBody: c.body || '',
-        };
-      });
+      const panels = global.StoryCraft.craftArcEpisode(
+        chCommits,
+        {
+          worldName,
+          cast,
+          actNum: chNum,
+          totalActs: rawChapters.length,
+          panelCount: chCommits.length >= 2 ? 5 : 4,
+        },
+        directorState
+      );
+      for (const p of panels) {
+        panelByCommit.set(p.commitHash, p.id);
+      }
 
       const actMeta = global.StoryCraft.craftActTitle(chIdx, rawChapters.length, chCommits, worldName, directorState.usedActTitles);
       return {
@@ -587,193 +530,225 @@
     return JSON.parse(repaired);
   }
 
-  async function rewriteStoryInBrowser(story, config, onProgress) {
-    const out = JSON.parse(JSON.stringify(story));
-    const commitsByCh = new Map();
-    for (const t of story.timeline || []) {
-      const k = t.chapterNumber || 1;
-      if (!commitsByCh.has(k)) commitsByCh.set(k, []);
-      commitsByCh.get(k).push(`${t.date}: ${t.subject}`);
-    }
+  function buildV5ComedyPrompt(tone, cast, arcIndex, totalArcs) {
+    const bName = cast?.builder?.name || 'Builder';
+    const sName = cast?.sidekick?.name || 'Ducky';
+    const sType = cast?.sidekick?.actorType || 'duck';
+    const isFirst = arcIndex === 0;
+    const isLast = arcIndex === totalArcs - 1;
+    return `You are a HILARIOUS graphic-novel comedy writer (Calvin & Hobbes x Scott Pilgrim x XKCD x The Office) & Wally Wood visual director. Tone: ${tone}.
+CRITICAL COMEDY & ENSEMBLE RULES:
+1. NEVER make a boring 2-character talking-head comic! Every 5-panel page MUST star AT LEAST 3 DIFFERENT character archetypes from:
+   builder ("${bName}"), ${sType} ("${sName}"), bug_gremlin, rogue_vehicle, villager_user, test_inspector, server_box, gpu_fan, branch_ghost, coffee_goblin, clock_boss, camera_eye, merge_hydra, angry_crowd.
+   PERSONIFY real things from the commits! Bugs talk smack! Backwards buses argue! Smoking servers panic! Sweating GPUs beg for mercy! Panicked users/villagers heckle! Deleted code haunts!
+2. EVEN IF THE REPO IS DEAD SERIOUS, turn the real commit incidents into UTTERLY HILARIOUS visual comedy!
+3. Every 5-panel page MUST tell ONE connected comedic mini-episode: Panel 1 Setup -> Panel 2 Chaos Escalation -> Panel 3 Visual Gag / Breaking News Front Page -> Panel 4 Dramatic Eye Close-Up / Over-Shoulder Reaction -> Panel 5 Deadpan Punchline!
+4. NEVER recite changelogs or write git jargon ("pushed to main", "refactored", "milestone", filenames). Use the REAL README & commit incidents for specific, relatable jokes!
+5. VARIED WALLY WOOD COMPOSITIONS — use AT LEAST 4 DIFFERENT compositions per page from:
+   establishing_wide, extreme_closeup_eyes, breaking_news_tv, object_spotlight, action_chase, silhouette_dramatic, reflection_mirror, over_shoulder, deadpan_beat, vs_clash, crowd_chaos, two_shot_banter.
+   - Include at least ONE breaking_news_tv (with a funny tabloid "newsHeadline"!), ONE extreme_closeup_eyes or deadpan_beat, and ONE action_chase/vs_clash/crowd_chaos!
+   - settings: rooftop_sunrise|midnight_desk|neon_cyber_alley|blueprint_lab|server_bunker|storm_cliff|cosmic_space|pixel_arcade|harbor_ocean|forest_trail|volcano_forge|city_highway|launch_pad|time_vortex|shattered_void|command_bridge
+   - moods: golden_hour|midnight_neon|crimson_alert|electric_violet|mint_fresh|sunset_coral|noir_ink|acid_cyber|ocean_breeze|amber_workshop
+   - emotions: confident|shocked|fierce|tired|smug|panicked|deadpan|celebrating
+6. Limits: narratorBox <= 44 chars, each dialogue <= 13 words (max 2 lines per panel; 1 line for deadpan_beat/extreme_closeup_eyes/breaking_news_tv/object_spotlight), caption <= 18 words. Use friendly character names in dialogue "speaker" (e.g. "Rogue Bus", "Inspector Test", "Sweating GPU", "Villager", "Deleted Code", "Prod Server", "Studio Cam"), NEVER raw snake_case enum IDs!
+${isFirst ? `Invent a hilarious issueTitle, tagline, and ONE runningJoke for the whole comic.` : `Continue storySoFar and sneak in runningJoke!`}
+${isLast ? `Pay off runningJoke with an unforgettable comedic finale!` : ''}
+Output strictly valid JSON only.`;
+  }
 
-    const BATCH = 2;
-    const total = out.chapters.length;
-    let storySoFar = '';
-    let runningJoke = '';
+  async function scriptSingleArcInBrowser(story, arcIndex, config, continuity = {}) {
+    const ch = story.chapters[arcIndex];
+    if (!ch) throw new Error('Invalid arc index');
+    const total = story.chapters.length;
+    const isFirst = arcIndex === 0;
+    const cast = story.cast || {
+      builder: { name: 'Builder', actorType: 'builder' },
+      sidekick: { name: 'Ducky', actorType: 'duck' },
+    };
+
+    const arcCommits = (story.timeline || [])
+      .filter((t) => (t.chapterNumber || 1) === ch.number)
+      .slice(0, 28)
+      .map((t) => `${t.date}: ${t.subject}`);
+
+    const digest = {
+      repoName: story.meta.repoName,
+      whatThisProjectIs: story.context?.worldPitch || story.meta.tagline,
+      ...(isFirst && story.context?.readme ? { readmeExcerpt: story.context.readme.slice(0, 1000) } : {}),
+      ...(continuity.storySoFar ? { storySoFar: continuity.storySoFar, runningJoke: continuity.runningJoke } : {}),
+      arcNumber: ch.number,
+      totalArcs: total,
+      allCommitsInArc: arcCommits,
+      panelsToScript: ch.panels.map((p, idx) => ({
+        id: p.id,
+        beat: idx + 1,
+        commitTitle: p.rawMessage,
+        ...(p.commitBody ? { commitDetails: p.commitBody.slice(0, 280) } : {}),
+        date: p.date,
+        hour: p.hour,
+      })),
+    };
+
+    const schema = isFirst
+      ? '{"issueTitle":"","genre":"","tagline":"","runningJoke":"","storySoFar":"","chapter":{"title":"","subtitle":""},"panels":[{"id":"","narratorBox":"","headline":"","newsHeadline":"","sfx":"","dialogue":[{"speaker":"","text":""}],"caption":"","scene":{"composition":"","setting":"","mood":"","actor1":"","actor2":"","emotion":"","emotion2":""}}]}'
+      : '{"storySoFar":"","chapter":{"title":"","subtitle":""},"panels":[{"id":"","narratorBox":"","headline":"","newsHeadline":"","sfx":"","dialogue":[{"speaker":"","text":""}],"caption":"","scene":{"composition":"","setting":"","mood":"","actor1":"","actor2":"","emotion":"","emotion2":""}}]}';
+
+    const { content, modelUsed } = await callBrowserAi(config, [
+      { role: 'system', content: buildV5ComedyPrompt(config.tone || 'Hilarious ensemble comedy graphic novel', cast, arcIndex, total) },
+      { role: 'user', content: `Write Arc ${ch.number}/${total} (${ch.panels.length} panels). Return ONLY JSON matching ${schema}\nData:\n${JSON.stringify(digest)}` },
+    ], 3200);
+
+    const script = repairAndParseJson(content);
+    const cat = global.ComicEngine?.CATALOG || {};
+    const valid = (arr, val, fb) => (Array.isArray(arr) && arr.includes(val) ? val : fb);
+
+    const updatedChapter = JSON.parse(JSON.stringify(ch));
+    if (script.chapter?.title) updatedChapter.title = String(script.chapter.title).slice(0, 82);
+    if (script.chapter?.subtitle) updatedChapter.subtitle = String(script.chapter.subtitle).slice(0, 140);
+
+    const pnlMap = new Map((script.panels || []).map((p) => [p.id, p]));
+    updatedChapter.panels.forEach((p, idx) => {
+      const ap = pnlMap.get(p.id) || (script.panels || [])[idx];
+      if (!ap) return;
+      if (ap.narratorBox) p.narratorBox = String(ap.narratorBox).slice(0, 72);
+      if (ap.headline) p.headline = String(ap.headline).slice(0, 72);
+      if (ap.newsHeadline) p.newsHeadline = String(ap.newsHeadline).slice(0, 86);
+      if (ap.sfx) p.sfx = String(ap.sfx).toUpperCase().slice(0, 14);
+      if (ap.caption) p.caption = String(ap.caption).slice(0, 220);
+      if (Array.isArray(ap.dialogue) && ap.dialogue.length) {
+        p.dialogue = ap.dialogue.slice(0, 2).map((d) => ({
+          speaker: String(d.speaker || cast.builder.name).slice(0, 22),
+          text: String(d.text || '').slice(0, 110),
+        })).filter((d) => d.text);
+        if (p.dialogue[0]) p.speechBubble = p.dialogue[0].text;
+      }
+      if (ap.scene && typeof ap.scene === 'object') {
+        p.scene = {
+          composition: valid(cat.compositions, ap.scene.composition, p.scene?.composition),
+          setting: valid(cat.settings, ap.scene.setting, p.scene?.setting),
+          mood: valid(cat.moods, ap.scene.mood, p.scene?.mood),
+          actor1: valid(cat.actors, ap.scene.actor1, p.scene?.actor1),
+          actor2: ap.scene.actor2 ? valid(cat.actors, ap.scene.actor2, p.scene?.actor2) : null,
+          emotion: valid(cat.emotions, ap.scene.emotion, p.scene?.emotion || 'confident'),
+          emotion2: valid(cat.emotions, ap.scene.emotion2, p.scene?.emotion2 || 'smug'),
+        };
+      }
+    });
+    updatedChapter.aiDirected = true;
+
+    return {
+      chapter: updatedChapter,
+      metaPatch: isFirst ? {
+        issueTitle: script.issueTitle ? String(script.issueTitle).slice(0, 90) : undefined,
+        genre: script.genre ? String(script.genre).toUpperCase().slice(0, 36) : undefined,
+        tagline: script.tagline ? String(script.tagline).slice(0, 220) : undefined,
+      } : null,
+      continuity: {
+        storySoFar: script.storySoFar ? String(script.storySoFar).slice(0, 340) : continuity.storySoFar,
+        runningJoke: script.runningJoke ? String(script.runningJoke).slice(0, 180) : continuity.runningJoke,
+      },
+      modelUsed,
+    };
+  }
+
+  async function rewriteStoryInBrowser(story, config, onProgress, onArcReady) {
+    const out = JSON.parse(JSON.stringify(story));
+    let continuity = { storySoFar: '', runningJoke: '' };
     let lastModel = config.model || 'openrouter/free';
 
-    const cast = out.cast || {
-      builder: { name: 'Builder', role: 'The Builder' },
-      sidekick: { name: 'Ducky', role: 'Rubber Duck Critic' },
-      villain: { name: 'Glitch', role: 'The Bug Gremlin' },
-    };
-    const cat = global.ComicEngine?.CATALOG || {};
-    const sysPrompt = `You are BOTH a Comedy Graphic-Novel Writer (Calvin & Hobbes x XKCD x Spider-Verse) AND a Comic Art Director.
-Tone: ${config.tone || 'witty indie graphic novel'}.
-STRICT CAST LOCK — ONLY use these 3 speakers: "${cast.builder.name}" (The Builder), "${cast.sidekick.name}" (${cast.sidekick.role}), or "${cast.villain.name}" (Bug Gremlin, only for real bugs/crashes). NEVER use filenames as speakers!
-STRICT STORY RULES:
-- Use the REAL README and commit details provided so the project's actual world & concrete incidents drive EVERY joke and dialogue!
-- Every 2-line dialogue MUST be a direct Call-and-Response (Line 2 directly answers Line 1!).
-- ZERO git/tech slop: NEVER write "pushed to main", "refactored the codebase", "tectonic shift", "milestone", "enhanced functionality", or file extensions!
-- Keep narratorBox <= 44 chars, each dialogue line <= 12 words, caption <= 18 words.
-- Direct EVERY panel with a unique "scene" (NEVER repeat setting, mood, or camera on consecutive panels!):
-  setting: ${(cat.settings || []).join(', ')}
-  mood: ${(cat.moods || []).join(', ')}
-  camera: ${(cat.cameras || []).join(', ')}
-  pose/pose2: ${(cat.poses || []).join(', ')}
-  prop: ${(cat.props || []).join(', ')}
-Output strictly valid JSON only.`;
-
-    for (let s = 0; s < total; s += BATCH) {
-      const batch = out.chapters.slice(s, s + BATCH);
-      const isFirst = s === 0;
-      if (onProgress) onProgress(`✨ Directing Arcs ${s + 1}–${Math.min(total, s + BATCH)} of ${total}...`);
-
-      const digest = {
-        repoName: story.meta.repoName,
-        whatThisProjectIs: story.context?.worldPitch || story.meta.tagline,
-        ...(isFirst && story.context?.readme ? { readmeExcerpt: story.context.readme.slice(0, 1200) } : {}),
-        cast: { builder: cast.builder.name, sidekick: cast.sidekick.name, villain: cast.villain.name },
-        ...(storySoFar ? { storySoFar, runningJoke } : {}),
-        arcs: batch.map((ch) => ({
-          id: ch.id,
-          arcNumber: ch.number,
-          allCommitsInArc: (commitsByCh.get(ch.number) || []).slice(0, 24),
-          panels: ch.panels.map((p) => ({
-            id: p.id, date: p.date, hour: p.hour, author: p.author, commitTitle: p.rawMessage,
-            ...(p.commitBody ? { commitDetails: p.commitBody.slice(0, 260) } : {}),
-            added: p.added, deleted: p.deleted,
-          })),
-        })),
-      };
-
-      const schema = isFirst
-        ? '{"issueTitle":"","genre":"","tagline":"","runningJoke":"","storySoFar":"","chapters":[{"id":"","title":"","subtitle":""}],"panels":[{"id":"","narratorBox":"","headline":"","sfx":"","dialogue":[{"speaker":"","text":""}],"caption":"","scene":{"setting":"","mood":"","camera":"","pose":"","pose2":"","prop":""}}],"characterBios":{"path":""}}'
-        : '{"storySoFar":"","chapters":[{"id":"","title":"","subtitle":""}],"panels":[{"id":"","narratorBox":"","headline":"","sfx":"","dialogue":[{"speaker":"","text":""}],"caption":"","scene":{"setting":"","mood":"","camera":"","pose":"","pose2":"","prop":""}}]}';
-
-      const { content, modelUsed } = await callBrowserAi(config, [
-        { role: 'system', content: sysPrompt },
-        { role: 'user', content: `Script Arcs ${s + 1}-${Math.min(total, s + BATCH)} of ${total}. Return ONLY valid JSON matching ${schema}\nContext:\n${JSON.stringify(digest)}` },
-      ], 2800);
-      lastModel = modelUsed;
-
-      const script = repairAndParseJson(content);
-      if (isFirst) {
-        if (script.issueTitle) out.meta.issueTitle = String(script.issueTitle).slice(0, 80);
-        if (script.genre) out.meta.genre = String(script.genre).toUpperCase().slice(0, 32);
-        if (script.tagline) out.meta.tagline = String(script.tagline).slice(0, 200);
-        if (script.runningJoke) runningJoke = String(script.runningJoke).slice(0, 180);
-        if (script.characterBios) {
-          for (const c of out.characters) {
-            const b = script.characterBios[c.path] || script.characterBios[c.basename];
-            if (b) c.bio = b;
-          }
-        }
+    for (let i = 0; i < out.chapters.length; i++) {
+      if (onProgress) onProgress(`✨ Directing Arc ${i + 1} of ${out.chapters.length}...`);
+      const res = await scriptSingleArcInBrowser(out, i, config, continuity);
+      out.chapters[i] = res.chapter;
+      if (res.metaPatch) {
+        if (res.metaPatch.issueTitle) out.meta.issueTitle = res.metaPatch.issueTitle;
+        if (res.metaPatch.genre) out.meta.genre = res.metaPatch.genre;
+        if (res.metaPatch.tagline) out.meta.tagline = res.metaPatch.tagline;
       }
-      if (script.storySoFar) storySoFar = String(script.storySoFar).slice(0, 320);
-
-      const chMap = new Map((script.chapters || []).map((c) => [c.id, c]));
-      const pnlMap = new Map((script.panels || []).map((p) => [p.id, p]));
-      for (const ch of batch) {
-        const ac = chMap.get(ch.id);
-        if (ac?.title) ch.title = ac.title;
-        if (ac?.subtitle) ch.subtitle = ac.subtitle;
-        for (const p of ch.panels) {
-          const ap = pnlMap.get(p.id);
-          if (!ap) continue;
-          if (ap.narratorBox) p.narratorBox = ap.narratorBox;
-          if (ap.headline) p.headline = ap.headline;
-          if (ap.sfx) p.sfx = String(ap.sfx).toUpperCase().slice(0, 14);
-          if (ap.caption) p.caption = ap.caption;
-          if (Array.isArray(ap.dialogue) && ap.dialogue.length) p.dialogue = ap.dialogue.slice(0, 2);
-          if (ap.scene && typeof ap.scene === 'object') p.scene = { ...p.scene, ...ap.scene };
-        }
-      }
+      continuity = res.continuity;
+      lastModel = res.modelUsed;
+      out.meta.aiScripted = true;
+      out.meta.aiModel = lastModel;
+      out.meta.aiProvider = config.provider === 'openrouter' ? 'OpenRouter (:free)' : config.provider;
+      if (onArcReady) onArcReady(out, i);
     }
-
-    out.meta.aiScripted = true;
-    out.meta.aiModel = lastModel;
-    out.meta.aiProvider = config.provider === 'openrouter' ? 'OpenRouter (:free)' : config.provider;
     return out;
   }
 
-  // Built-in Demo Story so GitHub Pages loads instantaneously
+  // Built-in v5 Ensemble 5-Panel Demo Story so GitHub Pages opens with instant graphic-novel punch!
   function getStaticDemoStory() {
+    const cast = {
+      builder: { name: 'Maya', actorType: 'builder', role: 'Lead Builder', blurb: 'Swore this would be a chill weekend project.' },
+      sidekick: { name: 'Ducky', actorType: 'duck', role: 'Rubber Duck Critic', blurb: 'Judges every bold 2 AM rewrite silently.' },
+      villain: { name: 'Glitch', actorType: 'bug_gremlin', role: 'Chaos Gremlin', blurb: 'Only wakes up during live demos.' },
+      ensemble: ['server_box', 'test_inspector', 'coffee_goblin', 'branch_ghost'],
+      ensembleCards: [
+        { name: 'Prod Server', actorType: 'server_box', role: 'Smoking Rack', blurb: 'Runs fine locally, catches fire in prod.' },
+        { name: 'Inspector Test', actorType: 'test_inspector', role: 'Strict Auditor', blurb: 'Blows a whistle at every edge case.' },
+        { name: '3AM Espresso', actorType: 'coffee_goblin', role: 'Midnight Enabler', blurb: 'Whispered "rewrite the engine" at 2:41 AM.' },
+      ],
+    };
     return {
       meta: {
         repoName: 'project-phoenix',
-        issueTitle: 'THE RISE OF PROJECT PHOENIX',
+        issueTitle: 'PHOENIX: NOTHING IS ON FIRE (YET)',
         repoPath: 'demo://project-phoenix',
         totalCommits: 48,
         totalAuthors: 4,
         totalFiles: 37,
-        totalPanels: 9,
+        totalPanels: 10,
         totalAdded: 14820,
         totalDeleted: 6390,
         dateStart: '2026-06-04',
         dateEnd: '2026-11-28',
-        genre: 'REFACTOR ODYSSEY',
-        tagline: 'Six months of midnight hotfixes, heroic rewrites, and one legendary emergency revert.',
+        genre: 'ENSEMBLE COMEDY',
+        tagline: 'Six months of overconfident commits, smoking servers, angry test inspectors, and one glorious 3 AM espresso hallucination.',
         issueNumber: 1,
         isDemo: true,
       },
+      cast,
       authors: [
         { name: 'Maya Chen', commits: 21, added: 7420, deleted: 3180, title: 'Lead Author' },
         { name: 'Devon Park', commits: 14, added: 4210, deleted: 1890, title: 'Bug Hunter' },
         { name: 'Sora Patel', commits: 9, added: 2640, deleted: 980, title: 'Night Owl' },
-        { name: 'Alex Rivera', commits: 4, added: 550, deleted: 340, title: 'Contributor' },
       ],
       characters: [
-        { path: 'src/engine/syncWorker.ts', basename: 'syncWorker.ts', archetype: 'Core Weaver', archetypeIcon: 'spark', commits: 24, added: 3420, deleted: 1940, fixCommits: 9, lateNightCommits: 5, isDeleted: false, isProtagonist: true, fixRatio: 0.38, traits: ['PROTAGONIST', 'BATTLE-SCARRED', 'NIGHT OWL'], bio: 'The beating heart of project-phoenix: 24 commits, 9 bug skirmishes, and 5 midnight rewrites.', chapterActivity: [6, 11, 7], seed: 918273 },
-        { path: 'src/ui/CanvasBoard.tsx', basename: 'CanvasBoard.tsx', archetype: 'UI Illusionist', archetypeIcon: 'wand', commits: 18, added: 2890, deleted: 1120, fixCommits: 5, lateNightCommits: 3, isDeleted: false, isProtagonist: false, fixRatio: 0.28, traits: ['HOTSPOT', 'NIGHT OWL'], bio: 'Painted every frame of the product across 18 commits (+2,890 / -1,120).', chapterActivity: [5, 7, 6], seed: 445192 },
-        { path: 'src/legacy/v1Parser.js', basename: 'v1Parser.js', archetype: 'Core Weaver', archetypeIcon: 'spark', commits: 11, added: 1410, deleted: 1410, fixCommits: 6, lateNightCommits: 1, isDeleted: true, isProtagonist: false, fixRatio: 0.55, traits: ['FALLEN HERO', 'BATTLE-SCARRED'], bio: 'Fought through 11 commits and 6 hotfixes before vanishing in Act II.', chapterActivity: [7, 4, 0], seed: 773104 },
-        { path: 'db/schema.sql', basename: 'schema.sql', archetype: 'Data Vault-Keeper', archetypeIcon: 'vault', commits: 12, added: 960, deleted: 210, fixCommits: 2, lateNightCommits: 1, isDeleted: false, isProtagonist: false, fixRatio: 0.17, traits: ['STEADY ALLY'], bio: 'Guarded the data model silently across all three acts.', chapterActivity: [4, 4, 4], seed: 204819 },
-        { path: 'styles/zineTheme.css', basename: 'zineTheme.css', archetype: 'Style Artist', archetypeIcon: 'brush', commits: 14, added: 1580, deleted: 640, fixCommits: 2, lateNightCommits: 3, isDeleted: false, isProtagonist: false, fixRatio: 0.14, traits: ['NIGHT OWL'], bio: 'Reinvented the entire visual identity twice under neon studio lamps.', chapterActivity: [4, 5, 5], seed: 619044 },
-        { path: 'tests/syncWorker.test.ts', basename: 'syncWorker.test.ts', archetype: 'Test Sentinel', archetypeIcon: 'shield', commits: 13, added: 1640, deleted: 310, fixCommits: 3, lateNightCommits: 0, isDeleted: false, isProtagonist: false, fixRatio: 0.23, traits: ['STEADY ALLY'], bio: 'Recruited in Act II after the cache race condition; held the line ever since.', chapterActivity: [0, 6, 7], seed: 338912 },
-        { path: 'server/gateway.py', basename: 'gateway.py', archetype: 'Backend Knight', archetypeIcon: 'sword', commits: 10, added: 1290, deleted: 440, fixCommits: 4, lateNightCommits: 2, isDeleted: false, isProtagonist: false, fixRatio: 0.4, traits: ['BATTLE-SCARRED', 'NIGHT OWL'], bio: 'Defended the API perimeter through 4 urgent production patches.', chapterActivity: [3, 4, 3], seed: 551029 },
-        { path: 'package.json', basename: 'package.json', archetype: 'Config Architect', archetypeIcon: 'gear', commits: 9, added: 185, deleted: 112, fixCommits: 1, lateNightCommits: 0, isDeleted: false, isProtagonist: false, fixRatio: 0.11, traits: ['STEADY ALLY'], bio: 'Quietly orchestrated dependencies through every pivot.', chapterActivity: [3, 3, 3], seed: 102938 },
+        { path: 'src/engine/syncWorker.ts', basename: 'syncWorker.ts', ext: '.ts', archetype: 'Core Weaver', archetypeIcon: 'spark', commits: 24, added: 3420, deleted: 1940, fixCommits: 9, lateNightCommits: 5, isDeleted: false, isProtagonist: true, fixRatio: 0.38, traits: ['STAR', 'BATTLE-SCARRED', 'NIGHT OWL'], bio: 'Starred in 24 commits, 9 bug emergencies, and 5 midnight rewrites.', chapterActivity: [12, 12], seed: 918273 },
+        { path: 'server/gateway.py', basename: 'gateway.py', ext: '.py', archetype: 'Backend Knight', archetypeIcon: 'sword', commits: 14, added: 1290, deleted: 440, fixCommits: 6, lateNightCommits: 2, isDeleted: false, isProtagonist: false, fixRatio: 0.42, traits: ['BATTLE-SCARRED'], bio: 'Survived 6 urgent production patches while emitting light smoke.', chapterActivity: [7, 7], seed: 551029 },
+        { path: 'tests/syncWorker.test.ts', basename: 'syncWorker.test.ts', ext: '.ts', archetype: 'Test Sentinel', archetypeIcon: 'shield', commits: 13, added: 1640, deleted: 310, fixCommits: 3, lateNightCommits: 0, isDeleted: false, isProtagonist: false, fixRatio: 0.23, traits: ['SCENE STEALER'], bio: 'Recruited after the duplicate-packet scandal and never relaxed again.', chapterActivity: [5, 8], seed: 338912 },
       ],
       duos: [
         { fileA: 'src/engine/syncWorker.ts', fileB: 'tests/syncWorker.test.ts', baseA: 'syncWorker.ts', baseB: 'syncWorker.test.ts', coChanges: 11, bondStrength: 85, label: 'TWIN SOULS' },
-        { fileA: 'src/ui/CanvasBoard.tsx', fileB: 'styles/zineTheme.css', baseA: 'CanvasBoard.tsx', baseB: 'zineTheme.css', coChanges: 9, bondStrength: 64, label: 'PARTNERS IN CRIME' },
-        { fileA: 'src/engine/syncWorker.ts', fileB: 'server/gateway.py', baseA: 'syncWorker.ts', baseB: 'gateway.py', coChanges: 6, bondStrength: 60, label: 'PARTNERS IN CRIME' },
       ],
       chapters: [
         {
-          id: 'chapter-1', number: 1, title: 'ACT I: THE SPARK OF GENESIS', subtitle: 'Where a weekend prototype caught fire and refused to slow down', dateStart: '2026-06-04', dateEnd: '2026-07-19', commitCount: 15, added: 5120, deleted: 840,
+          id: 'chapter-1', number: 1, title: 'ARC I: THE "CHILL WEEKEND" LIE', subtitle: 'How a 5-minute prototype woke up Prod Server and Inspector Test', dateStart: '2026-06-04', dateEnd: '2026-08-19', commitCount: 24, added: 8120, deleted: 1940,
           panels: [
-            { id: 'panel-1-1', chapterNumber: 1, type: 'GENESIS', layout: 'wide', sfx: 'KRA-ZAP!', badge: 'ORIGIN STORY', narratorBox: 'JUNE 4TH. AN EMPTY DIRECTORY... UNTIL MAYA HIT GIT INIT!', headline: 'In the Beginning, There Was git init', caption: 'Maya Chen ignited the repository with 5 founding files (+1,240 lines).', dialogue: [{ speaker: 'syncWorker.ts', text: 'Core engine online! 1,240 fresh lines ready to roll!' }, { speaker: 'CanvasBoard.tsx', text: 'Give me a frame buffer and watch me paint!' }], speakerFile: 'src/engine/syncWorker.ts', commitHash: 'a1b2c3d', author: 'Maya Chen', date: '2026-06-04', hour: 14, added: 1240, deleted: 0, filesChanged: 5, featuredFiles: ['src/engine/syncWorker.ts', 'src/ui/CanvasBoard.tsx'], rawMessage: 'feat: initial prototype with live canvas & rough sync worker' },
-            { id: 'panel-1-2', chapterNumber: 1, type: 'MIDNIGHT_OIL', layout: 'normal', sfx: '02:41 AM!', badge: 'AFTER HOURS', narratorBox: 'MEANWHILE, AT 2:41 AM WHILE THE CITY SLEPT...', headline: 'Coded While the City Slept', caption: 'Sora Patel pushed a 02:41 AM visual overhaul with ink & halftone glow.', dialogue: [{ speaker: 'zineTheme.css', text: 'Just one more halftone tweak before sunrise...' }], speakerFile: 'styles/zineTheme.css', commitHash: 'e4f5a6b', author: 'Sora Patel', date: '2026-06-18', hour: 2, added: 680, deleted: 120, filesChanged: 3, featuredFiles: ['styles/zineTheme.css', 'src/ui/CanvasBoard.tsx'], rawMessage: 'style: ink outlines, halftone grain, and snapping guides' },
-            { id: 'panel-1-3', chapterNumber: 1, type: 'BOSS_FIGHT', layout: 'normal', sfx: 'KRA-POW!', badge: 'BUG BOSS FIGHT', narratorBox: 'SUDDENLY! A PHANTOM RACE CONDITION SMASHED THROUGH THE SOCKET!', headline: 'The Phantom Race Condition Strikes', caption: 'Devon Park hunted down a duplicate queue-flush bug inside v1Parser.js.', dialogue: [{ speaker: 'v1Parser.js', text: 'Hold it back! Duplicate packets are flooding the queue!' }], speakerFile: 'src/legacy/v1Parser.js', commitHash: '9c8d7e6', author: 'Devon Park', date: '2026-07-12', hour: 19, added: 195, deleted: 140, filesChanged: 2, featuredFiles: ['src/legacy/v1Parser.js', 'server/gateway.py'], rawMessage: 'fix: stop duplicate queue flush when socket reconnects twice' },
+            { id: 'panel-1-1', chapterNumber: 1, beatRole: 'setup', sfx: 'SPARK!', badge: 'ORIGIN', narratorBox: 'JUNE 4TH. ZERO BUGS. DANGEROUS OPTIMISM.', headline: 'Famous Last Words', dialogue: [{ speaker: 'Maya', text: 'Tiny weekend sync app! Clean, calm, zero drama.' }, { speaker: 'Ducky', text: 'I am recording this for the tribunal.' }], caption: 'Maya kicked off Project Phoenix while Ducky quietly braced for impact.', scene: { composition: 'establishing_wide', setting: 'rooftop_sunrise', mood: 'golden_hour', actor1: 'builder', actor2: 'duck', emotion: 'celebrating', emotion2: 'deadpan' }, commitHash: 'a1b2c3d', author: 'Maya Chen', date: '2026-06-04', hour: 14, added: 1240, deleted: 0, rawMessage: 'feat: initial prototype with live canvas & sync worker' },
+            { id: 'panel-1-2', chapterNumber: 1, beatRole: 'escalation', sfx: 'KRA-POW!', badge: 'CHAOS ERUPTS', narratorBox: 'TWO HOURS LATER IN PRODUCTION...', headline: 'Duplicate Packet Stampede', dialogue: [{ speaker: 'Glitch', text: 'Reconnect twice?! Free infinite packets for everyone!' }, { speaker: 'Prod Server', text: 'MY RACK IS MELTING! CALL AN ADULT!' }], caption: 'One double-reconnect sent Glitch sprinting straight through Prod Server.', scene: { composition: 'action_chase', setting: 'server_bunker', mood: 'crimson_alert', actor1: 'bug_gremlin', actor2: 'server_box', emotion: 'fierce', emotion2: 'panicked' }, commitHash: '9c8d7e6', author: 'Devon Park', date: '2026-07-12', hour: 19, added: 195, deleted: 140, rawMessage: 'fix: stop duplicate queue flush when socket reconnects twice' },
+            { id: 'panel-1-3', chapterNumber: 1, beatRole: 'gag', sfx: 'EXTRA!', badge: 'BREAKING NEWS', narratorBox: 'FRONT PAGE SCANDAL', headline: 'Server Caught Smoking', newsHeadline: 'LOCAL SERVER DEMANDS HAZARD PAY AFTER 4X LATENCY SPIKE!', dialogue: [{ speaker: 'Prod Server', text: '"They called it a zero-copy binary packer. It copied my soul straight into the sun."' }], caption: 'The experimental binary packer made front-page news for all the wrong reasons.', scene: { composition: 'breaking_news_tv', setting: 'command_bridge', mood: 'amber_workshop', actor1: 'server_box', actor2: null, emotion: 'panicked' }, commitHash: '7a6b5c4', author: 'Devon Park', date: '2026-09-02', hour: 11, added: 210, deleted: 540, rawMessage: 'Revert "perf: experimental zero-copy binary frame packer"' },
+            { id: 'panel-1-4', chapterNumber: 1, beatRole: 'reaction', sfx: 'GASP!', badge: 'REACTION', narratorBox: '02:41 AM. ONE SINGLE SWEAT DROP.', headline: 'The Realization', dialogue: [{ speaker: 'Maya', text: 'Wait... I pushed the experimental branch to main, didn’t I?' }], caption: 'The exact second Maya noticed the deploy banner turning neon red.', scene: { composition: 'extreme_closeup_eyes', setting: 'midnight_desk', mood: 'midnight_neon', actor1: 'builder', actor2: null, emotion: 'shocked' }, commitHash: 'e4f5a6b', author: 'Sora Patel', date: '2026-06-18', hour: 2, added: 680, deleted: 120, rawMessage: 'style: ink outlines, halftone grain, and snapping guides' },
+            { id: 'panel-1-5', chapterNumber: 1, beatRole: 'punchline', sfx: 'BA-DUM!', badge: 'PUNCHLINE', narratorBox: 'MEANWHILE, AT THE COFFEE MACHINE.', headline: 'Not Helping', dialogue: [{ speaker: '3AM Espresso', text: 'Drink another cup. Rewriting the parser at 3 AM is a GREAT idea.' }], caption: '3AM Espresso never gives good advice, yet somehow always wins.', scene: { composition: 'deadpan_beat', setting: 'midnight_desk', mood: 'electric_violet', actor1: 'coffee_goblin', actor2: null, emotion: 'smug' }, commitHash: 'f1e2d3c', author: 'Maya Chen', date: '2026-08-19', hour: 3, added: 1980, deleted: 1140, rawMessage: 'refactor: rewrite syncWorker around immutable state snapshots' },
           ],
         },
         {
-          id: 'chapter-2', number: 2, title: 'ACT II: THE REFACTOR TEMPEST', subtitle: 'Tearing out the legacy engine mid-flight — and hitting rewind once', dateStart: '2026-08-03', dateEnd: '2026-10-05', commitCount: 19, added: 5890, deleted: 4320,
+          id: 'chapter-2', number: 2, title: 'ARC II: INSPECTOR TEST & LAUNCH DAY', subtitle: '42 green tests, one haunted legacy file, and a dramatic v1.0 liftoff', dateStart: '2026-09-28', dateEnd: '2026-11-28', commitCount: 24, added: 6700, deleted: 4450,
           panels: [
-            { id: 'panel-2-1', chapterNumber: 2, type: 'REFACTOR_STORM', layout: 'wide', sfx: 'KA-BOOM!', badge: 'REFACTOR STORM', narratorBox: 'AUGUST 19TH. MAYA PULLED THE PIN ON A 3,120-LINE REWRITE...', headline: 'Tectonic Shift: 3,120 Lines Reshaped', caption: 'Maya Chen replaced polling with immutable state snapshots across 11 files.', dialogue: [{ speaker: 'syncWorker.ts', text: 'Out with polling! Immutable snapshots take over now!' }, { speaker: 'schema.sql', text: 'Easy!! My tables are shaking down here!' }], speakerFile: 'src/engine/syncWorker.ts', commitHash: 'f1e2d3c', author: 'Maya Chen', date: '2026-08-19', hour: 16, added: 1980, deleted: 1140, filesChanged: 11, featuredFiles: ['src/engine/syncWorker.ts', 'db/schema.sql'], rawMessage: 'refactor: rewrite syncWorker around immutable state snapshots' },
-            { id: 'panel-2-2', chapterNumber: 2, type: 'REVERT_TWIST', layout: 'normal', sfx: 'CTRL+Z!', badge: 'PLOT TWIST', narratorBox: 'TWO WEEKS LATER — LATENCY SPIKED 4X IN PRODUCTION!', headline: 'Wait — Turn the Ship Around!', caption: 'Devon Park slammed the emergency brake and reverted the binary codec.', dialogue: [{ speaker: 'gateway.py', text: 'ABORT! Roll back that binary packer RIGHT NOW!' }], speakerFile: 'server/gateway.py', commitHash: '7a6b5c4', author: 'Devon Park', date: '2026-09-02', hour: 11, added: 210, deleted: 540, filesChanged: 4, featuredFiles: ['server/gateway.py', 'src/engine/syncWorker.ts'], rawMessage: 'Revert "perf: experimental zero-copy binary frame packer"' },
-            { id: 'panel-2-3', chapterNumber: 2, type: 'MASS_PURGE', layout: 'normal', sfx: 'SNAP!', badge: 'MASS DELETION', narratorBox: 'AND SO, A FOUNDING HERO VANISHED FOREVER...', headline: '1,640 Lines Vanished Into Dust', caption: 'Farewell, v1Parser.js. Retired after 11 heroic commits.', dialogue: [{ speaker: 'v1Parser.js', text: 'Tell the main branch... I parsed my best...' }], speakerFile: 'src/legacy/v1Parser.js', commitHash: '3b2a1c9', author: 'Maya Chen', date: '2026-09-28', hour: 15, added: 95, deleted: 1640, filesChanged: 6, featuredFiles: ['src/legacy/v1Parser.js', 'tests/syncWorker.test.ts'], rawMessage: 'chore: delete legacy v1Parser and dead fallback adapters' },
-          ],
-        },
-        {
-          id: 'chapter-3', number: 3, title: 'ACT III: THE V1.0.0 MILESTONE', subtitle: 'Armored with tests, polished at 3 AM, and launched to the world', dateStart: '2026-10-14', dateEnd: '2026-11-28', commitCount: 14, added: 3810, deleted: 1230,
-          panels: [
-            { id: 'panel-3-1', chapterNumber: 3, type: 'BOSS_FIGHT', layout: 'normal', sfx: 'CRUNCH!', badge: 'FINAL BOSS', narratorBox: 'BEFORE LAUNCH, 42 FUZZ TESTS STOOD GUARD AT THE GATE!', headline: 'The Test Sentinel Holds the Gate', caption: 'Devon Park forged 42 integration tests to lock down every sync edge case.', dialogue: [{ speaker: 'syncWorker.test.ts', text: 'None shall merge without 42 green assertions!' }], speakerFile: 'tests/syncWorker.test.ts', commitHash: '5d4e3f2', author: 'Devon Park', date: '2026-10-29', hour: 17, added: 890, deleted: 110, filesChanged: 3, featuredFiles: ['tests/syncWorker.test.ts', 'src/engine/syncWorker.ts'], rawMessage: 'test: fuzz concurrent offline edits & conflict resolution' },
-            { id: 'panel-3-2', chapterNumber: 3, type: 'MIDNIGHT_OIL', layout: 'normal', sfx: '03:17 AM!', badge: 'LAUNCH EVE', narratorBox: 'HOURS BEFORE LAUNCH — ONE FINAL 60FPS TUNING PASS...', headline: 'One Last Polish Before Dawn', caption: 'Sora Patel batched canvas draw calls at 3:17 AM for silky 60fps zoom.', dialogue: [{ speaker: 'CanvasBoard.tsx', text: '60fps locked! Somebody hide the espresso machine!' }], speakerFile: 'src/ui/CanvasBoard.tsx', commitHash: '8e7d6c5', author: 'Sora Patel', date: '2026-11-24', hour: 3, added: 430, deleted: 260, filesChanged: 3, featuredFiles: ['src/ui/CanvasBoard.tsx', 'styles/zineTheme.css'], rawMessage: 'perf: batch canvas layer draws for buttery 60fps zoom' },
-            { id: 'panel-3-3', chapterNumber: 3, type: 'MILESTONE_RELEASE', layout: 'wide', sfx: 'SHIP IT!', badge: 'RELEASE V1.0.0', narratorBox: 'NOVEMBER 28TH. 48 COMMITS LATER — PHOENIX TAKES FLIGHT!', headline: 'Victory Lap: v1.0.0 Goes Live', caption: 'After 48 commits, 1 revert, and 1,640 deleted legacy lines, v1.0.0 shipped.', dialogue: [{ speaker: 'syncWorker.ts', text: 'Tag v1.0.0 is LIVE! Not a single console error!' }, { speaker: 'CanvasBoard.tsx', text: 'Best sequel hook ever — see you in v2.0!' }], speakerFile: 'src/engine/syncWorker.ts', commitHash: '1a9b8c7', author: 'Maya Chen', date: '2026-11-28', hour: 10, added: 310, deleted: 45, filesChanged: 4, featuredFiles: ['src/engine/syncWorker.ts', 'src/ui/CanvasBoard.tsx'], rawMessage: 'release: v1.0.0 — Phoenix takes flight!' },
+            { id: 'panel-2-1', chapterNumber: 2, beatRole: 'setup', sfx: 'BOO!', badge: 'HAUNTING', narratorBox: '1,640 LEGACY LINES REFUSE TO LEAVE QUIETLY.', headline: 'Ghost Of v1Parser', dialogue: [{ speaker: 'Deleted Code', text: 'You deleted me, yet my TODO comments haunt you forever!' }, { speaker: 'Maya', text: 'Please just cross over into git history already.' }], caption: 'Retiring v1Parser.js was emotional—mostly for v1Parser.js.', scene: { composition: 'two_shot_banter', setting: 'shattered_void', mood: 'noir_ink', actor1: 'branch_ghost', actor2: 'builder', emotion: 'fierce', emotion2: 'tired' }, commitHash: '3b2a1c9', author: 'Maya Chen', date: '2026-09-28', hour: 15, added: 95, deleted: 1640, rawMessage: 'chore: delete legacy v1Parser and dead fallback adapters' },
+            { id: 'panel-2-2', chapterNumber: 2, beatRole: 'escalation', sfx: 'WHISTLE!', badge: 'INSPECTION', narratorBox: 'INSPECTOR TEST LOCKS THE MERGE GATE!', headline: '42 Fuzz Tests Demand Tribute', dialogue: [{ speaker: 'Inspector Test', text: 'Nobody merges until all 42 offline edge cases pass!' }, { speaker: 'Glitch', text: 'Aw man, you checked concurrency too?! Unfair!' }], caption: 'Inspector Test cornered Glitch with 42 ruthless fuzz tests.', scene: { composition: 'vs_clash', setting: 'blueprint_lab', mood: 'mint_fresh', actor1: 'test_inspector', actor2: 'bug_gremlin', emotion: 'fierce', emotion2: 'panicked' }, commitHash: '5d4e3f2', author: 'Devon Park', date: '2026-10-29', hour: 17, added: 890, deleted: 110, rawMessage: 'test: fuzz concurrent offline edits & conflict resolution' },
+            { id: 'panel-2-3', chapterNumber: 2, beatRole: 'gag', sfx: 'WHIRR!', badge: 'GPU CHECK', narratorBox: '60FPS ZOOM OPTIMIZATION AT 3:17 AM.', headline: 'Finally Cool', dialogue: [{ speaker: 'Sweating GPU', text: 'Batched draw calls?! I can feel my fans slowing down! Tears of joy!' }], caption: 'Batching canvas draws saved Sweating GPU from achieving orbit.', scene: { composition: 'object_spotlight', setting: 'pixel_arcade', mood: 'acid_cyber', actor1: 'gpu_fan', actor2: null, emotion: 'celebrating' }, commitHash: '8e7d6c5', author: 'Sora Patel', date: '2026-11-24', hour: 3, added: 430, deleted: 260, rawMessage: 'perf: batch canvas layer draws for buttery 60fps zoom' },
+            { id: 'panel-2-4', chapterNumber: 2, beatRole: 'reaction', sfx: 'TICK!', badge: 'COUNTDOWN', narratorBox: 'LAUNCH DAY. THE DEADLINE STAIRS DOWN.', headline: 'Zero Minutes Left', dialogue: [{ speaker: 'The Deadline', text: 'Five seconds to v1.0.0. Still feeling lucky?' }, { speaker: 'Ducky', text: 'Hide the console tab. Nobody blink.' }], caption: 'The Deadline loomed overhead while Ducky whispered launch prayers.', scene: { composition: 'over_shoulder', setting: 'launch_pad', mood: 'sunset_coral', actor1: 'clock_boss', actor2: 'duck', emotion: 'fierce', emotion2: 'shocked' }, commitHash: '1a9b8c7', author: 'Maya Chen', date: '2026-11-28', hour: 10, added: 310, deleted: 45, rawMessage: 'release: v1.0.0 — Phoenix takes flight!' },
+            { id: 'panel-2-5', chapterNumber: 2, beatRole: 'punchline', sfx: 'SHIP IT!', badge: 'SEASON FINALE', narratorBox: 'V1.0.0 IS LIVE. ZERO ERRORS. MAXIMUM CHAOS.', headline: 'Victory Lap', dialogue: [{ speaker: 'Maya', text: 'IT SHIPPED! Everybody act natural!' }, { speaker: 'The Users', text: 'Cool! Can you add dark mode and 3D multiplayer by tonight?' }], caption: 'v1.0.0 launched cleanly—right as feature requests kicked down the door.', scene: { composition: 'crowd_chaos', setting: 'rooftop_sunrise', mood: 'golden_hour', actor1: 'builder', actor2: 'angry_crowd', emotion: 'celebrating', emotion2: 'fierce' }, commitHash: '1a9b8c7', author: 'Maya Chen', date: '2026-11-28', hour: 10, added: 310, deleted: 45, rawMessage: 'release: v1.0.0 — Phoenix takes flight!' },
           ],
         },
       ],
       timeline: [
-        { index: 0, hash: 'a1b2c3d', date: '2026-06-04', author: 'Maya Chen', subject: 'feat: initial prototype with live canvas', added: 1240, deleted: 0, churn: 1240, isFix: false, isLateNight: false, isRelease: false, panelId: 'panel-1-1' },
-        { index: 1, hash: 'e4f5a6b', date: '2026-06-18', author: 'Sora Patel', subject: 'style: ink outlines, halftone grain, and snapping guides', added: 680, deleted: 120, churn: 800, isFix: false, isLateNight: true, isRelease: false, panelId: 'panel-1-2' },
-        { index: 2, hash: '9c8d7e6', date: '2026-07-12', author: 'Devon Park', subject: 'fix: stop duplicate queue flush on reconnect', added: 195, deleted: 140, churn: 335, isFix: true, isLateNight: false, isRelease: false, panelId: 'panel-1-3' },
-        { index: 3, hash: 'f1e2d3c', date: '2026-08-19', author: 'Maya Chen', subject: 'refactor: rewrite syncWorker around immutable snapshots', added: 1980, deleted: 1140, churn: 3120, isFix: false, isLateNight: false, isRelease: false, panelId: 'panel-2-1' },
-        { index: 4, hash: '7a6b5c4', date: '2026-09-02', author: 'Devon Park', subject: 'Revert "perf: experimental zero-copy binary frame packer"', added: 210, deleted: 540, churn: 750, isFix: false, isLateNight: false, isRelease: false, panelId: 'panel-2-2' },
-        { index: 5, hash: '3b2a1c9', date: '2026-09-28', author: 'Maya Chen', subject: 'chore: delete legacy v1Parser and dead fallback adapters', added: 95, deleted: 1640, churn: 1735, isFix: false, isLateNight: false, isRelease: false, panelId: 'panel-2-3' },
-        { index: 6, hash: '5d4e3f2', date: '2026-10-29', author: 'Devon Park', subject: 'test: fuzz concurrent offline edits & conflict resolution', added: 890, deleted: 110, churn: 1000, isFix: true, isLateNight: false, isRelease: false, panelId: 'panel-3-1' },
-        { index: 7, hash: '8e7d6c5', date: '2026-11-24', author: 'Sora Patel', subject: 'perf: batch canvas layer draws for buttery 60fps zoom', added: 430, deleted: 260, churn: 690, isFix: false, isLateNight: true, isRelease: false, panelId: 'panel-3-2' },
-        { index: 8, hash: '1a9b8c7', date: '2026-11-28', author: 'Maya Chen', subject: 'release: v1.0.0 — Phoenix takes flight!', added: 310, deleted: 45, churn: 355, isFix: false, isLateNight: false, isRelease: true, panelId: 'panel-3-3' },
+        { index: 0, hash: 'a1b2c3d', date: '2026-06-04', author: 'Maya Chen', subject: 'feat: initial prototype with live canvas', added: 1240, deleted: 0, churn: 1240, chapterNumber: 1, panelId: 'panel-1-1' },
+        { index: 1, hash: '9c8d7e6', date: '2026-07-12', author: 'Devon Park', subject: 'fix: stop duplicate queue flush on reconnect', added: 195, deleted: 140, churn: 335, chapterNumber: 1, panelId: 'panel-1-2' },
+        { index: 2, hash: '7a6b5c4', date: '2026-09-02', author: 'Devon Park', subject: 'Revert "perf: experimental zero-copy binary frame packer"', added: 210, deleted: 540, churn: 750, chapterNumber: 1, panelId: 'panel-1-3' },
+        { index: 3, hash: '3b2a1c9', date: '2026-09-28', author: 'Maya Chen', subject: 'chore: delete legacy v1Parser and dead fallback adapters', added: 95, deleted: 1640, churn: 1735, chapterNumber: 2, panelId: 'panel-2-1' },
+        { index: 4, hash: '5d4e3f2', date: '2026-10-29', author: 'Devon Park', subject: 'test: fuzz concurrent offline edits & conflict resolution', added: 890, deleted: 110, churn: 1000, chapterNumber: 2, panelId: 'panel-2-2' },
+        { index: 5, hash: '1a9b8c7', date: '2026-11-28', author: 'Maya Chen', subject: 'release: v1.0.0 — Phoenix takes flight!', added: 310, deleted: 45, churn: 355, chapterNumber: 2, panelId: 'panel-2-5' },
       ],
     };
   }
@@ -782,6 +757,7 @@ Output strictly valid JSON only.`;
     parseGitHubRef,
     analyzeGitHubRepo,
     callBrowserAi,
+    scriptSingleArcInBrowser,
     rewriteStoryInBrowser,
     getStaticDemoStory,
   };

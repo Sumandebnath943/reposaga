@@ -332,115 +332,17 @@ function toRoman(n) {
 }
 
 function selectChapterPanels(chapterCommits, chapterNumber, totalChapters, avgChurn, worldName, directorState, cast) {
-  const panels = [];
-  const usedHashes = new Set();
-
-  const pickPanel = (commit, layout, isFirstPanel = false, isFinalPanel = false) => {
-    if (!commit || usedHashes.has(commit.hash)) return;
-    usedHashes.add(commit.hash);
-
-    const topFiles = [...commit.files]
-      .sort((a, b) => (b.added + b.deleted) - (a.added + a.deleted))
-      .slice(0, 3)
-      .map((f) => f.path);
-
-    const crafted = StoryCraft.craftPanelStory(
-      commit,
-      {
-        worldName,
-        cast,
-        actNum: chapterNumber,
-        totalActs: totalChapters,
-        isFirstPanel,
-        isFinalPanel,
-        topFiles,
-        panelIndex: (chapterNumber - 1) * 4 + panels.length,
-      },
-      directorState
-    );
-
-    panels.push({
-      id: `panel-${chapterNumber}-${panels.length + 1}`,
-      chapterNumber,
-      type: crafted.sceneType,
-      scene: crafted.scene,
-      layout,
-      sfx: crafted.sfx,
-      badge: crafted.badge,
-      narratorBox: crafted.narratorBox,
-      headline: crafted.headline,
-      caption: crafted.caption,
-      speechBubble: crafted.speechBubble,
-      dialogue: crafted.dialogue,
-      speakerFile: topFiles[0] || null,
-      commitHash: commit.shortHash,
-      author: commit.author,
-      date: commit.dateLabel,
-      hour: commit.hour,
-      added: commit.added,
-      deleted: commit.deleted,
-      filesChanged: commit.files.length,
-      featuredFiles: topFiles,
-      rawMessage: commit.subject,
-      commitBody: commit.body || '',
-    });
-  };
-
-  if (chapterNumber === 1 && chapterCommits.length > 0) {
-    pickPanel(chapterCommits[0], 'wide', true, chapterCommits.length === 1 && totalChapters === 1);
-  }
-
-  const revertCommit = chapterCommits.find((c) => c.isRevert && !usedHashes.has(c.hash));
-  if (revertCommit) pickPanel(revertCommit, 'normal');
-
-  const purgeCommit = [...chapterCommits]
-    .filter((c) => !usedHashes.has(c.hash) && c.deleted >= Math.max(40, c.added * 1.8))
-    .sort((a, b) => b.deleted - a.deleted)[0];
-  if (purgeCommit) pickPanel(purgeCommit, 'normal');
-
-  const refactorCommit = [...chapterCommits]
-    .filter((c) => !usedHashes.has(c.hash) && (c.isRefactor || c.churn >= Math.max(80, avgChurn * 1.8)))
-    .sort((a, b) => b.churn - a.churn)[0];
-  if (refactorCommit) pickPanel(refactorCommit, 'wide');
-
-  const bossCommit = [...chapterCommits]
-    .filter((c) => !usedHashes.has(c.hash) && c.isFix)
-    .sort((a, b) => b.churn - a.churn)[0];
-  if (bossCommit) pickPanel(bossCommit, 'normal');
-
-  const midnightCommit = [...chapterCommits]
-    .filter((c) => !usedHashes.has(c.hash) && c.isLateNight)
-    .sort((a, b) => b.churn - a.churn)[0];
-  if (midnightCommit) pickPanel(midnightCommit, 'normal');
-
-  const releaseCommit = [...chapterCommits]
-    .filter((c) => !usedHashes.has(c.hash) && c.isRelease)
-    .pop();
-  if (releaseCommit) pickPanel(releaseCommit, 'wide', false, chapterNumber === totalChapters);
-
-  const remaining = chapterCommits
-    .filter((c) => !usedHashes.has(c.hash))
-    .sort((a, b) => b.churn - a.churn);
-
-  while (panels.length < Math.min(3, chapterCommits.length) && remaining.length > 0) {
-    const next = remaining.shift();
-    pickPanel(next, panels.length === 0 ? 'wide' : 'normal', false, chapterNumber === totalChapters && remaining.length === 0);
-  }
-
-  const orderMap = new Map(chapterCommits.map((c, idx) => [c.shortHash, idx]));
-  panels.sort((a, b) => (orderMap.get(a.commitHash) ?? 0) - (orderMap.get(b.commitHash) ?? 0));
-
-  if (panels.length === 1) {
-    panels[0].layout = 'wide';
-  } else if (panels.length === 2) {
-    panels[0].layout = 'normal';
-    panels[1].layout = 'normal';
-  } else if (panels.length % 2 === 1) {
-    panels[0].layout = 'wide';
-    for (let i = 1; i < panels.length; i++) panels[i].layout = 'normal';
-  }
-
-  return panels;
+  return StoryCraft.craftArcEpisode(
+    chapterCommits,
+    {
+      worldName,
+      cast,
+      actNum: chapterNumber,
+      totalActs: totalChapters,
+      panelCount: chapterCommits.length >= 2 ? 5 : 4,
+    },
+    directorState
+  );
 }
 
 function truncate(text, max) {
@@ -645,7 +547,7 @@ export function analyzeRepository(inputPath) {
   // Build deep context + iconic cast
   const repoCtx = readLocalRepoContext(gitRoot);
   const worldPitch = StoryCraft.extractReadmePitch(repoCtx.readme, repoCtx.pkgDescription);
-  const cast = StoryCraft.buildStoryCast(authors, commits, worldName);
+  const cast = StoryCraft.buildStoryCast(authors, commits, worldName, repoCtx.readme);
 
   // Build chapters & comic panels
   const panelByCommit = new Map();

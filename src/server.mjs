@@ -7,7 +7,7 @@ import { loadEnvFile } from './env.mjs';
 import { analyzeRepository } from './analyzer.mjs';
 import { getDemoStory } from './demo-story.mjs';
 import { buildStandaloneHtml } from './exporter.mjs';
-import { AI_PROVIDERS, scriptComicWithAi, testAiConnection } from './ai-writer.mjs';
+import { AI_PROVIDERS, scriptComicWithAi, scriptSingleArcWithAi, testAiConnection } from './ai-writer.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
@@ -235,6 +235,21 @@ export function startServer({ port = 4173, initialRepoPath = null } = {}) {
         const parsed = JSON.parse(raw || '{}');
         try {
           const result = await testAiConnection(parsed);
+          return sendJson(res, 200, result);
+        } catch (err) {
+          return sendJson(res, 400, { error: err.message });
+        }
+      }
+
+      if (req.method === 'POST' && pathname === '/api/ai/arc') {
+        loadEnvFile();
+        const raw = await readBody(req);
+        const parsed = JSON.parse(raw || '{}');
+        if (!parsed.story || typeof parsed.arcIndex !== 'number') {
+          return sendJson(res, 400, { error: 'Missing story or arcIndex.' });
+        }
+        try {
+          const result = await scriptSingleArcWithAi(parsed.story, parsed.arcIndex, parsed.config || {}, parsed.continuity || {});
           return sendJson(res, 200, result);
         } catch (err) {
           return sendJson(res, 400, { error: err.message });
