@@ -403,7 +403,7 @@ export function getDemoStory() {
             layout: 'normal',
             sfx: 'SNAP!',
             badge: 'MASS DELETION',
-            narratorBox: 'AND SO, A FOUNDING HERO FACED THE FINAL GIT RM...',
+            narratorBox: 'AND SO, A FOUNDING HERO VANISHED FOREVER...',
             headline: '1,640 Lines Vanished Into Dust',
             caption: 'Farewell, v1Parser.js. After 11 heroic commits, the legacy parser was retired for good.',
             speechBubble: 'Tell main branch... I parsed my best.',

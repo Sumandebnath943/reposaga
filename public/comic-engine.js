@@ -488,8 +488,8 @@
         <polygon points="${pts.join(' ')}" fill="#121216" transform="translate(5,5)"/>
         <polygon points="${pts.join(' ')}" fill="${burstFill}" stroke="#121216" stroke-width="3.2" stroke-linejoin="round"/>
         <!-- 3D Extruded Comic Text -->
-        <text x="${cx + 3}" y="${cy + fSize * 0.34 + 3}" text-anchor="middle" font-family="'Bangers', 'Impact', 'Arial Black', sans-serif" font-size="${fSize}" letter-spacing="1.4" fill="#121216">${esc(label)}</text>
-        <text x="${cx}" y="${cy + fSize * 0.34}" text-anchor="middle" font-family="'Bangers', 'Impact', 'Arial Black', sans-serif" font-size="${fSize}" letter-spacing="1.4" fill="${fill}" stroke="${strokeText}" stroke-width="1.3">${esc(label)}</text>
+        <text x="${cx + 2.5}" y="${cy + fSize * 0.34 + 2.5}" text-anchor="middle" font-family="'Bangers', 'Impact', 'Arial Black', sans-serif" font-size="${fSize}" letter-spacing="1.4" fill="#121216">${esc(label)}</text>
+        <text x="${cx}" y="${cy + fSize * 0.34}" text-anchor="middle" font-family="'Bangers', 'Impact', 'Arial Black', sans-serif" font-size="${fSize}" letter-spacing="1.4" fill="${fill}" stroke="${strokeText}" stroke-width="1.4" paint-order="stroke">${esc(label)}</text>
       </g>
     `;
   }
@@ -771,7 +771,7 @@
           ${drawComicHero(hero1, { x: h1HeadX - 90, y: 142, scale: 0.98, pose: 'battle', emotion: 'fierce' })}
           ${hero2 ? drawComicHero(hero2, { x: h2HeadX - 85, y: 152, scale: 0.9, flip: true, pose: 'shocked' }) : ''}
         `;
-        sfx = drawComicSFX(W * 0.5, 162, panel.sfx || 'KA-BOOM!', { fill: '#121216', strokeText: 'none', burstFill: '#FFD166', rotate: -10, scale: 0.95 });
+        sfx = drawComicSFX(W * 0.5, 162, panel.sfx || 'KA-BOOM!', { fill: '#E63946', strokeText: '#121216', burstFill: '#FFD166', rotate: -10, scale: 0.95 });
         break;
       }
 
@@ -800,7 +800,7 @@
         `;
         h1HeadX = isWide ? 210 : 135;
         actors = drawComicHero(hero1, { x: h1HeadX - 88, y: 144, scale: 0.98, pose: 'shocked', emotion: 'shocked' });
-        sfx = drawComicSFX(W - 86, 86, panel.sfx || 'CTRL+Z!', { fill: '#121216', strokeText: 'none', burstFill: '#FFD166', rotate: 10, scale: 0.9 });
+        sfx = drawComicSFX(W - 86, 86, panel.sfx || 'CTRL+Z!', { fill: '#E63946', strokeText: '#121216', burstFill: '#FFD166', rotate: 10, scale: 0.9 });
         break;
       }
 
@@ -837,7 +837,7 @@
         `;
         h1HeadX = isWide ? 225 : 145;
         actors = drawComicHero({ ...hero1, isDeleted: true }, { x: h1HeadX - 88, y: 140, scale: 1.0, pose: 'ghost', emotion: 'ghost' });
-        sfx = drawComicSFX(W - 86, 86, panel.sfx || 'SNAP!', { fill: '#121216', strokeText: 'none', burstFill: '#FFD166', rotate: -10, scale: 0.92 });
+        sfx = drawComicSFX(W - 86, 86, panel.sfx || 'SNAP!', { fill: '#E63946', strokeText: '#121216', burstFill: '#FFD166', rotate: -10, scale: 0.92 });
         break;
       }
 
@@ -870,7 +870,7 @@
         midground = `
           ${confetti}
           <!-- Rocket Launching Center -->
-          <g transform="translate(${W * 0.5 - 26}, 115)">
+          <g transform="translate(${W * 0.5 - 26}, 136)">
             <ellipse cx="26" cy="182" rx="46" ry="22" fill="#FFF" stroke="#121216" stroke-width="3"/>
             <polygon points="26,162 12,118 40,118" fill="#FF6B35"/>
             <polygon points="26,148 18,118 34,118" fill="#FFD166"/>
@@ -913,7 +913,7 @@
           ${drawComicHero(hero1, { x: h1HeadX - 88, y: 142, scale: 0.98, pose: 'heroic' })}
           ${hero2 ? drawComicHero(hero2, { x: h2HeadX - 85, y: 152, scale: 0.9, flip: true, pose: 'heroic' }) : ''}
         `;
-        sfx = drawComicSFX(W - 84, 80, panel.sfx || 'WHOOSH!', { fill: '#121216', strokeText: 'none', burstFill: '#FFD166', rotate: 8, scale: 0.9 });
+        sfx = drawComicSFX(W - 84, 80, panel.sfx || 'WHOOSH!', { fill: '#E63946', strokeText: '#121216', burstFill: '#FFD166', rotate: 8, scale: 0.9 });
         break;
       }
     }
