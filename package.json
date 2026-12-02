@@ -1,0 +1,15 @@
+{
+  "name": "reposaga",
+  "version": "1.0.0",
+  "description": "Explain It Like My Repo — Turn any Git repository into an interactive procedural comic book & timeline, 100% free and offline.",
+  "type": "module",
+  "bin": {
+    "reposaga": "./bin/reposaga.mjs"
+  },
+  "scripts": {
+    "start": "node bin/reposaga.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
