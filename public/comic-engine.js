@@ -552,180 +552,255 @@
   }
 
   // =========================================================================
-  // EXPRESSIVE CEL-SHADED COMIC HERO (10 DISTINCT POSES!)
+  // 5 UNMISTAKABLE ICONIC SILHOUETTES (Scott McCloud Silhouette Test!)
+  // Types: 'builder' | 'ai_bot' | 'duck' | 'coauthor' | 'glitch'
   // =========================================================================
-  function drawComicHero(char, { x = 0, y = 0, scale = 1, flip = false, pose = 'heroic', emotion = null } = {}) {
-    const c = char || fallbackCharacter('main.ts');
-    const seed = (c.seed || hashPath(c.path || 'hero')) >>> 0;
-    const pal = SUIT_PALETTES[seed % SUIT_PALETTES.length] || SUIT_PALETTES[0];
-    const skin = SKIN_TONES[(seed >>> 3) % SKIN_TONES.length] || SKIN_TONES[0];
-    const hair = HAIR_COLORS[(seed >>> 5) % HAIR_COLORS.length] || HAIR_COLORS[0];
+
+  function drawFootNameplate(cx, y, label, bg = '#121216', fg = '#FFE066') {
+    const clean = String(label || '').toUpperCase().slice(0, 14);
+    if (!clean) return '';
+    const w = Math.max(58, clean.length * 7.8 + 18);
+    return `
+      <g transform="translate(${(cx - w / 2).toFixed(1)}, ${y})">
+        <rect x="2" y="2" width="${w}" height="19" rx="4" fill="#000" opacity="0.5"/>
+        <rect x="0" y="0" width="${w}" height="19" rx="4" fill="${bg}" stroke="#121216" stroke-width="2"/>
+        <text x="${(w / 2).toFixed(1)}" y="13.5" text-anchor="middle" font-family="'Bangers', 'Impact', sans-serif" font-size="12" letter-spacing="1" fill="${fg}">${esc(clean)}</text>
+      </g>
+    `;
+  }
+
+  // 1. FLOATING AI BOT BUDDY (Claude / Copilot / Codex) — 100% distinct silhouette!
+  function drawAiBotFigure({ x = 0, y = 0, scale = 1, flip = false, emotion = 'confident' } = {}) {
+    const ink = '#121216';
+    let eyes = '';
+    if (emotion === 'shocked') {
+      eyes = `<circle cx="74" cy="72" r="8" fill="#FF4D4F"/><circle cx="106" cy="72" r="8" fill="#FF4D4F"/><circle cx="74" cy="72" r="3" fill="#FFF"/><circle cx="106" cy="72" r="3" fill="#FFF"/>`;
+    } else if (emotion === 'fierce') {
+      eyes = `<polygon points="64,66 84,72 68,78" fill="#FFD166"/><polygon points="116,66 96,72 112,78" fill="#FFD166"/>`;
+    } else if (emotion === 'tired') {
+      eyes = `<rect x="66" y="71" width="16" height="4" rx="2" fill="#4CC9F0"/><rect x="98" y="71" width="16" height="4" rx="2" fill="#4CC9F0"/>`;
+    } else if (emotion === 'smug') {
+      eyes = `<path d="M66 74 Q74 66 82 74" fill="none" stroke="#00F5D4" stroke-width="4" stroke-linecap="round"/><circle cx="106" cy="72" r="6" fill="#00F5D4"/>`;
+    } else {
+      eyes = `<path d="M66 74 Q74 64 82 74" fill="none" stroke="#4CC9F0" stroke-width="4.5" stroke-linecap="round"/><path d="M98 74 Q106 64 114 74" fill="none" stroke="#4CC9F0" stroke-width="4.5" stroke-linecap="round"/>`;
+    }
+
+    const svg = `
+      <!-- Hover Thruster Glow -->
+      <ellipse cx="90" cy="186" rx="30" ry="7" fill="#4CC9F0" opacity="0.35"/>
+      <polygon points="74,146 90,178 106,146" fill="#4CC9F0" opacity="0.85"/>
+      <polygon points="80,146 90,168 100,146" fill="#FFF"/>
+      <!-- Antenna -->
+      <line x1="90" y1="18" x2="90" y2="38" stroke="${ink}" stroke-width="4.5"/>
+      <circle cx="90" cy="14" r="7" fill="#FF9F1C" stroke="${ink}" stroke-width="3"/>
+      <!-- Compact Rounded Bot Body -->
+      <rect x="60" y="106" width="60" height="42" rx="14" fill="#E9ECEF" stroke="${ink}" stroke-width="3.8"/>
+      <rect x="60" y="106" width="22" height="42" rx="10" fill="#CED4DA" opacity="0.65"/>
+      <circle cx="90" cy="127" r="9" fill="#4CC9F0" stroke="${ink}" stroke-width="2.6"/>
+      <!-- Little Expressive Floating Hands -->
+      <circle cx="42" cy="120" r="10" fill="#FFD166" stroke="${ink}" stroke-width="3"/>
+      <circle cx="138" cy="112" r="10" fill="#FFD166" stroke="${ink}" stroke-width="3"/>
+      <!-- Oversized Glossy Visor Head -->
+      <rect x="44" y="38" width="92" height="68" rx="22" fill="#F8F9FA" stroke="${ink}" stroke-width="4"/>
+      <rect x="54" y="50" width="72" height="44" rx="12" fill="#12182B" stroke="${ink}" stroke-width="3"/>
+      ${eyes}
+      <path d="M62 56 L78 56" stroke="#FFF" stroke-width="2.5" opacity="0.3" stroke-linecap="round"/>
+    `;
+    const tr = flip ? `translate(${x + 180 * scale}, ${y}) scale(${-scale}, ${scale})` : `translate(${x}, ${y}) scale(${scale})`;
+    return `<g transform="${tr}">${svg}</g>`;
+  }
+
+  // 2. ICONIC YELLOW RUBBER DUCK IN GLASSES ("DUCKY") — Unmistakable solo-dev sidekick!
+  function drawRubberDuckFigure({ x = 0, y = 0, scale = 1, flip = false, emotion = 'confident' } = {}) {
+    const ink = '#121216';
+    const brow = emotion === 'shocked'
+      ? `<path d="M64 56 Q72 50 80 56 M96 56 Q104 50 112 56" fill="none" stroke="${ink}" stroke-width="3"/>`
+      : emotion === 'fierce'
+      ? `<line x1="62" y1="54" x2="82" y2="62" stroke="${ink}" stroke-width="3.5"/><line x1="114" y1="54" x2="94" y2="62" stroke="${ink}" stroke-width="3.5"/>`
+      : '';
+    const svg = `
+      <!-- Hover Cushion Shadow -->
+      <ellipse cx="90" cy="186" rx="44" ry="9" fill="#121216" opacity="0.28"/>
+      <!-- Round Duck Body -->
+      <path d="M40 132 C38 102 68 96 102 98 C134 98 152 114 148 144 C144 172 118 182 88 182 C54 182 38 164 40 132 Z"
+        fill="#FFD166" stroke="${ink}" stroke-width="4"/>
+      <!-- Tail tuft -->
+      <path d="M138 118 L158 104 L148 134" fill="#FFD166" stroke="${ink}" stroke-width="4" stroke-linejoin="round"/>
+      <!-- Wing -->
+      <path d="M68 124 C98 118 118 134 110 154 C96 164 66 156 64 138 Z" fill="#FFB703" stroke="${ink}" stroke-width="3.2"/>
+      <!-- Duck Head -->
+      <circle cx="84" cy="74" r="34" fill="#FFD166" stroke="${ink}" stroke-width="4"/>
+      <!-- Hair feather tuft -->
+      <path d="M80 40 Q86 24 96 34 Q90 38 92 42" fill="#FFD166" stroke="${ink}" stroke-width="3.2"/>
+      <!-- Expressive Orange Bill -->
+      <path d="M42 78 C24 78 24 96 46 96 L64 92 L62 76 Z" fill="#FF6B35" stroke="${ink}" stroke-width="3.5" stroke-linejoin="round"/>
+      <line x1="34" y1="87" x2="58" y2="85" stroke="${ink}" stroke-width="2.5"/>
+      <!-- Oversized Nerd Glasses! -->
+      <circle cx="72" cy="70" r="12" fill="#FFF" stroke="${ink}" stroke-width="3.2"/>
+      <circle cx="100" cy="70" r="12" fill="#FFF" stroke="${ink}" stroke-width="3.2"/>
+      <line x1="84" y1="70" x2="88" y2="70" stroke="${ink}" stroke-width="3.2"/>
+      <circle cx="70" cy="70" r="4.5" fill="${ink}"/>
+      <circle cx="98" cy="70" r="4.5" fill="${ink}"/>
+      <circle cx="68.5" cy="68.5" r="1.6" fill="#FFF"/>
+      <circle cx="96.5" cy="68.5" r="1.6" fill="#FFF"/>
+      ${brow}
+    `;
+    const tr = flip ? `translate(${x + 180 * scale}, ${y}) scale(${-scale}, ${scale})` : `translate(${x}, ${y}) scale(${scale})`;
+    return `<g transform="${tr}">${svg}</g>`;
+  }
+
+  // 3. HUMAN DEV BUILDER (Hoodie + Headphones around neck — NO weird superhero cape!)
+  function drawHumanDevFigure(actor, { x = 0, y = 0, scale = 1, flip = false, pose = 'heroic', emotion = null } = {}) {
+    const seed = (actor.seed || hashPath(actor.name || 'builder')) >>> 0;
+    const isCo = actor.actorType === 'coauthor';
+    const hoodieMain = isCo ? '#06A77D' : '#2563EB';
+    const hoodieDark = isCo ? '#047857' : '#1D4ED8';
+    const accent = isCo ? '#FFD166' : '#F97316';
+    const skin = SKIN_TONES[isCo ? 0 : 2];
+    const hair = isCo ? '#4A2C2A' : '#18181B';
     const ink = '#121216';
 
-    const isGhost = !!c.isDeleted || pose === 'ghost';
-    const isScarred = (c.fixRatio >= 0.3 && (c.fixCommits || 0) >= 2) || (c.traits || []).includes('BATTLE-SCARRED');
-    const isKing = !!c.isProtagonist;
-    const icon = c.archetypeIcon || 'spark';
-
-    const suitMain = isGhost ? '#A5D8FF' : pal.main;
-    const suitDark = isGhost ? '#74C0FC' : pal.dark;
-    const capeCol = isGhost ? '#D0EBFF' : pal.accent;
-    const skinBase = isGhost ? '#E7F5FF' : skin.base;
-    const skinShade = isGhost ? '#BAE6FD' : skin.shade;
-
-    const tilt = pose === 'battle' || pose === 'running' ? 11 : pose === 'shocked' ? -11 : pose === 'pointing' ? 5 : 0;
-    const opacity = isGhost ? '0.82' : '1';
+    const tilt = pose === 'battle' || pose === 'running' ? 8 : pose === 'shocked' ? -9 : pose === 'pointing' ? 4 : 0;
     let p = [];
 
-    if (!isGhost && pose !== 'desk') {
-      p.push(`<ellipse cx="90" cy="196" rx="46" ry="9" fill="#121216" opacity="0.28"/>`);
-    }
-    if (isGhost) {
-      p.push(`<ellipse cx="90" cy="106" rx="64" ry="82" fill="#74C0FC" opacity="0.2"/><ellipse cx="90" cy="14" rx="25" ry="6.5" fill="none" stroke="#FFD166" stroke-width="4"/>`);
-    }
-
-    // Dynamic Cape
-    const capePath = (pose === 'battle' || pose === 'running')
-      ? 'M60 96 C20 108 0 138 0 172 C34 158 62 170 90 164 C116 170 136 156 150 166 C138 134 128 112 118 96 Z'
-      : 'M58 96 C32 122 18 156 14 186 C46 176 70 184 90 176 C110 184 134 176 166 186 C162 156 148 122 122 96 Z';
-    p.push(`<path d="${capePath}" fill="${capeCol}" stroke="${ink}" stroke-width="3.5" stroke-linejoin="round"/>`);
-
-    // Legs
-    if (isGhost) {
-      p.push(`<path d="M58 144 L122 144 L132 192 Q114 176 100 192 Q86 176 72 192 Q58 176 48 192 Z" fill="${suitMain}" stroke="${ink}" stroke-width="3.5"/>`);
-    } else if (pose === 'running') {
+    if (pose !== 'desk') {
+      p.push(`<ellipse cx="90" cy="196" rx="44" ry="8" fill="#121216" opacity="0.25"/>`);
+      // Jeans + Sneakers
       p.push(`
-        <path d="M68 148 L36 184 L54 192 L84 154 Z" fill="${suitDark}" stroke="${ink}" stroke-width="3.5"/>
-        <path d="M110 146 L142 178 L124 190 L96 156 Z" fill="${suitMain}" stroke="${ink}" stroke-width="3.5"/>
-      `);
-    } else if (pose !== 'desk') {
-      p.push(`
-        <path d="M66 146 L54 192 L74 192 L84 154 Z" fill="${suitDark}" stroke="${ink}" stroke-width="3.5"/>
-        <path d="M114 146 L126 192 L106 192 L96 154 Z" fill="${suitMain}" stroke="${ink}" stroke-width="3.5"/>
-        <path d="M50 182 L75 182 L75 196 L44 196 Q44 184 50 182 Z" fill="${ink}"/>
-        <path d="M105 182 L130 182 Q136 184 136 196 L105 196 Z" fill="${ink}"/>
+        <path d="M66 146 L58 190 L78 190 L86 154 Z" fill="#1E293B" stroke="${ink}" stroke-width="3.5"/>
+        <path d="M114 146 L122 190 L102 190 L94 154 Z" fill="#334155" stroke="${ink}" stroke-width="3.5"/>
+        <rect x="52" y="182" width="28" height="13" rx="5" fill="#FFF" stroke="${ink}" stroke-width="3"/>
+        <rect x="100" y="182" width="28" height="13" rx="5" fill="#FFF" stroke="${ink}" stroke-width="3"/>
       `);
     }
 
-    // Torso
+    // Cozy Cel-Shaded Dev Hoodie
     p.push(`
-      <path d="M54 96 L126 96 L118 152 L62 152 Z" fill="${suitMain}" stroke="${ink}" stroke-width="3.8" stroke-linejoin="round"/>
-      <path d="M54 96 L82 96 L78 152 L62 152 Z" fill="${suitDark}" opacity="0.55"/>
-      <ellipse cx="55" cy="100" rx="14" ry="10" fill="${suitDark}" stroke="${ink}" stroke-width="3.2"/>
-      <ellipse cx="125" cy="100" rx="14" ry="10" fill="${suitMain}" stroke="${ink}" stroke-width="3.2"/>
-      <rect x="61" y="138" width="58" height="12" fill="${ink}"/>
-      <polygon points="81,135 99,135 103,144 99,153 81,153 77,144" fill="${pal.accent}" stroke="${ink}" stroke-width="2.5"/>
+      <path d="M52 96 C52 88 128 88 128 96 L122 152 L58 152 Z" fill="${hoodieMain}" stroke="${ink}" stroke-width="3.8" stroke-linejoin="round"/>
+      <path d="M52 96 L84 96 L80 152 L58 152 Z" fill="${hoodieDark}" opacity="0.55"/>
+      <!-- Hoodie Pocket + Drawstrings -->
+      <path d="M70 128 L110 128 L114 146 L66 146 Z" fill="${hoodieDark}" stroke="${ink}" stroke-width="2.5"/>
+      <line x1="82" y1="98" x2="80" y2="120" stroke="#FFF" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="98" y1="98" x2="100" y2="120" stroke="#FFF" stroke-width="2.5" stroke-linecap="round"/>
+      <!-- Headphones resting around neck! -->
+      <path d="M68 94 Q90 108 112 94" fill="none" stroke="${ink}" stroke-width="5"/>
+      <rect x="61" y="92" width="12" height="18" rx="5" fill="${accent}" stroke="${ink}" stroke-width="2.8"/>
+      <rect x="107" y="92" width="12" height="18" rx="5" fill="${accent}" stroke="${ink}" stroke-width="2.8"/>
     `);
 
-    // Arms by Pose!
+    // Expressive Arms by Pose
     if (pose === 'victory') {
       p.push(`
-        <path d="M54 102 L32 64 L44 50" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M54 102 L32 64 L44 50" fill="none" stroke="${suitDark}" stroke-width="7.5" stroke-linecap="round"/>
-        <path d="M126 102 L148 64 L136 50" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M126 102 L148 64 L136 50" fill="none" stroke="${suitMain}" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M54 102 L32 66 L44 52" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
+        <path d="M54 102 L32 66 L44 52" fill="none" stroke="${hoodieDark}" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M126 102 L148 66 L136 52" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
+        <path d="M126 102 L148 66 L136 52" fill="none" stroke="${hoodieMain}" stroke-width="7.5" stroke-linecap="round"/>
       `);
     } else if (pose === 'pointing') {
       p.push(`
-        <path d="M54 102 L38 124 L54 136" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M54 102 L38 124 L54 136" fill="none" stroke="${suitDark}" stroke-width="7.5" stroke-linecap="round"/>
-        <path d="M126 102 L166 86 L180 78" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M126 102 L166 86 L180 78" fill="none" stroke="${suitMain}" stroke-width="7.5" stroke-linecap="round"/>
-        <circle cx="180" cy="78" r="8" fill="${pal.accent}" stroke="${ink}" stroke-width="2.8"/>
-      `);
-    } else if (pose === 'thinking') {
-      p.push(`
-        <path d="M54 102 L40 128 L76 128" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M54 102 L40 128 L76 128" fill="none" stroke="${suitDark}" stroke-width="7.5" stroke-linecap="round"/>
-        <path d="M126 102 L134 118 L104 92" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M126 102 L134 118 L104 92" fill="none" stroke="${suitMain}" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M54 102 L40 126 L56 136" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
+        <path d="M54 102 L40 126 L56 136" fill="none" stroke="${hoodieDark}" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M126 102 L162 88 L174 82" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
+        <path d="M126 102 L162 88 L174 82" fill="none" stroke="${hoodieMain}" stroke-width="7.5" stroke-linecap="round"/>
+        <circle cx="174" cy="82" r="7.5" fill="${skin.base}" stroke="${ink}" stroke-width="2.8"/>
       `);
     } else if (pose === 'facepalm') {
       p.push(`
-        <path d="M54 102 L36 126 L54 136" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M54 102 L36 126 L54 136" fill="none" stroke="${suitDark}" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M54 102 L38 128 L56 136" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
+        <path d="M54 102 L38 128 L56 136" fill="none" stroke="${hoodieDark}" stroke-width="7.5" stroke-linecap="round"/>
         <path d="M126 102 L134 80 L98 66" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M126 102 L134 80 L98 66" fill="none" stroke="${suitMain}" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M126 102 L134 80 L98 66" fill="none" stroke="${hoodieMain}" stroke-width="7.5" stroke-linecap="round"/>
       `);
     } else if (pose === 'shocked') {
       p.push(`
-        <path d="M54 104 L30 84 L36 62" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M54 104 L30 84 L36 62" fill="none" stroke="${suitDark}" stroke-width="7.5" stroke-linecap="round"/>
-        <path d="M126 104 L152 84 L144 62" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M126 104 L152 84 L144 62" fill="none" stroke="${suitMain}" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M54 104 L30 84 L38 64" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
+        <path d="M54 104 L30 84 L38 64" fill="none" stroke="${hoodieDark}" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M126 104 L150 84 L142 64" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
+        <path d="M126 104 L150 84 L142 64" fill="none" stroke="${hoodieMain}" stroke-width="7.5" stroke-linecap="round"/>
       `);
     } else if (pose === 'battle') {
       p.push(`
-        <path d="M54 102 L30 120 L40 134" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M54 102 L30 120 L40 134" fill="none" stroke="${suitDark}" stroke-width="7.5" stroke-linecap="round"/>
-        <path d="M126 102 L156 108 L166 96" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M126 102 L156 108 L166 96" fill="none" stroke="${suitMain}" stroke-width="7.5" stroke-linecap="round"/>
-        <polygon points="164,96 206,66 196,86 172,102" fill="#4CC9F0" stroke="${ink}" stroke-width="3"/>
+        <path d="M54 102 L34 122 L46 134" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
+        <path d="M54 102 L34 122 L46 134" fill="none" stroke="${hoodieDark}" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M126 102 L156 106 L168 94" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
+        <path d="M126 102 L156 106 L168 94" fill="none" stroke="${hoodieMain}" stroke-width="7.5" stroke-linecap="round"/>
+        <!-- Giant Wrench / Bug Swatter -->
+        <rect x="164" y="64" width="8" height="40" rx="3" fill="#ADB5BD" stroke="${ink}" stroke-width="2.5" transform="rotate(24 168 94)"/>
+      `);
+    } else {
+      // Relaxed gesturing pose with coffee mug in hand
+      p.push(`
+        <path d="M54 102 L40 124 L56 136" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
+        <path d="M54 102 L40 124 L56 136" fill="none" stroke="${hoodieDark}" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M126 102 L144 122 L134 136" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
+        <path d="M126 102 L144 122 L134 136" fill="none" stroke="${hoodieMain}" stroke-width="7.5" stroke-linecap="round"/>
+      `);
+    }
+
+    // Neck + Human Head
+    p.push(`<rect x="81" y="84" width="18" height="12" fill="${skin.shade}" stroke="${ink}" stroke-width="3"/>`);
+    p.push(`
+      <path d="M58 56 C58 30 122 30 122 56 L119 74 C117 85 104 92 90 92 C76 92 63 85 61 74 Z"
+        fill="${skin.base}" stroke="${ink}" stroke-width="3.8"/>
+      <path d="M58 56 C58 36 76 32 84 32 C76 44 74 70 86 91 C74 90 63 84 61 74 Z" fill="${skin.shade}" opacity="0.5"/>
+    `);
+
+    // Hair (or Cap for Co-Author)
+    if (isCo) {
+      p.push(`
+        <path d="M54 50 C54 24 126 24 126 50 Z" fill="#E63946" stroke="${ink}" stroke-width="3.5"/>
+        <path d="M54 50 L138 50 L132 57 L54 54 Z" fill="#9D0208" stroke="${ink}" stroke-width="3"/>
       `);
     } else {
       p.push(`
-        <path d="M54 102 L36 122 L54 138" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M54 102 L36 122 L54 138" fill="none" stroke="${suitDark}" stroke-width="7.5" stroke-linecap="round"/>
-        <path d="M126 102 L144 122 L126 138" fill="none" stroke="${ink}" stroke-width="14" stroke-linecap="round"/>
-        <path d="M126 102 L144 122 L126 138" fill="none" stroke="${suitMain}" stroke-width="7.5" stroke-linecap="round"/>
+        <path d="M55 54 C52 24 78 16 96 20 C114 18 128 30 125 54 L116 42 L106 48 L96 36 L82 46 L70 38 Z"
+          fill="${hair}" stroke="${ink}" stroke-width="3.2" stroke-linejoin="round"/>
       `);
     }
 
-    // Neck + Sculpted Head
-    p.push(`<rect x="81" y="84" width="18" height="14" fill="${skinShade}" stroke="${ink}" stroke-width="3"/>`);
-    p.push(`
-      <path d="M58 58 C58 32 122 32 122 58 L119 76 C117 87 104 94 90 94 C76 94 63 87 61 76 Z"
-        fill="${skinBase}" stroke="${ink}" stroke-width="3.8"/>
-      <path d="M58 58 C58 38 76 34 84 34 C76 46 74 72 86 93 C74 92 63 86 61 76 Z" fill="${skinShade}" opacity="0.62"/>
-    `);
-
-    // Headgear / Hair
-    if (icon === 'wand') {
-      p.push(`<path d="M44 48 Q90 36 136 48 L96 4 Z" fill="${suitMain}" stroke="${ink}" stroke-width="3.8"/><path d="M58 43 Q90 36 122 43" fill="none" stroke="${pal.accent}" stroke-width="5"/>`);
-    } else if (icon === 'brush') {
-      p.push(`<path d="M52 46 C48 20 118 14 130 40 C114 48 68 50 52 46 Z" fill="${suitMain}" stroke="${ink}" stroke-width="3.8"/>`);
-    } else if (icon === 'shield' || icon === 'sword') {
-      p.push(`<path d="M56 58 C54 24 126 24 124 58 L114 49 L90 56 L66 49 Z" fill="${suitMain}" stroke="${ink}" stroke-width="3.8"/><path d="M84 28 Q90 4 112 18 Q100 28 96 32 Z" fill="${pal.accent}" stroke="${ink}" stroke-width="3"/>`);
-    } else if (icon === 'gear') {
-      p.push(`<path d="M56 54 C58 26 122 26 124 54 L112 42 L90 46 L68 42 Z" fill="${hair}" stroke="${ink}" stroke-width="3"/><circle cx="74" cy="40" r="10" fill="#FFB703" stroke="${ink}" stroke-width="3"/><circle cx="106" cy="40" r="10" fill="#FFB703" stroke="${ink}" stroke-width="3"/>`);
-    } else if (icon === 'vault') {
-      p.push(`<path d="M50 78 C46 22 134 22 130 78 C120 48 108 38 90 38 C72 38 60 48 50 78 Z" fill="${suitMain}" stroke="${ink}" stroke-width="3.8"/>`);
-    } else {
-      p.push(`<path d="M55 56 C52 28 76 18 94 22 C112 20 128 32 125 56 L116 44 L106 50 L96 38 L82 48 L72 40 Z" fill="${hair}" stroke="${ink}" stroke-width="3.2"/>`);
-    }
-
-    if (isKing && !isGhost) {
-      p.push(`<polygon points="68,30 72,9 84,22 90,5 96,22 108,9 112,30" fill="#FFD166" stroke="${ink}" stroke-width="3.2"/><circle cx="90" cy="21" r="3.5" fill="#E63946"/>`);
-    }
-
-    // Expressions
-    const emo = emotion || (isGhost ? 'ghost' : pose === 'battle' || isScarred ? 'fierce' : pose === 'shocked' ? 'shocked' : pose === 'desk' || pose === 'facepalm' ? 'tired' : pose === 'thinking' ? 'smug' : 'confident');
-    if (emo === 'ghost') {
-      p.push(`<path d="M72 62 Q78 55 84 62 M96 62 Q102 55 108 62" fill="none" stroke="${ink}" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="90" cy="78" rx="6" ry="5" fill="${ink}"/>`);
-    } else if (emo === 'shocked') {
-      p.push(`<circle cx="77" cy="63" r="6.5" fill="#FFF" stroke="${ink}" stroke-width="2.8"/><circle cx="77" cy="63" r="2.2" fill="${ink}"/><circle cx="103" cy="63" r="6.5" fill="#FFF" stroke="${ink}" stroke-width="2.8"/><circle cx="103" cy="63" r="2.2" fill="${ink}"/><ellipse cx="90" cy="80" rx="7" ry="8.5" fill="${ink}"/><path d="M129 44 Q138 56 129 63 Q120 56 129 44 Z" fill="#4CC9F0" stroke="${ink}" stroke-width="2.2"/>`);
+    // Human Expressions
+    const emo = emotion || (pose === 'battle' ? 'fierce' : pose === 'shocked' ? 'shocked' : pose === 'desk' || pose === 'facepalm' ? 'tired' : pose === 'thinking' ? 'smug' : 'confident');
+    if (emo === 'shocked') {
+      p.push(`<circle cx="77" cy="62" r="6.5" fill="#FFF" stroke="${ink}" stroke-width="2.8"/><circle cx="77" cy="62" r="2.2" fill="${ink}"/><circle cx="103" cy="62" r="6.5" fill="#FFF" stroke="${ink}" stroke-width="2.8"/><circle cx="103" cy="62" r="2.2" fill="${ink}"/><ellipse cx="90" cy="79" rx="7" ry="8" fill="${ink}"/><path d="M128 42 Q137 54 128 60 Q119 54 128 42 Z" fill="#4CC9F0" stroke="${ink}" stroke-width="2"/>`);
     } else if (emo === 'fierce') {
-      p.push(`<polygon points="69,59 85,63 73,68" fill="#FFF" stroke="${ink}" stroke-width="2.2"/><circle cx="77" cy="64" r="2.6" fill="${ink}"/><polygon points="111,59 95,63 107,68" fill="#FFF" stroke="${ink}" stroke-width="2.2"/><circle cx="103" cy="64" r="2.6" fill="${ink}"/><line x1="68" y1="54" x2="86" y2="60" stroke="${ink}" stroke-width="3.8"/><line x1="112" y1="54" x2="94" y2="60" stroke="${ink}" stroke-width="3.8"/><path d="M78 80 Q90 73 102 80 L98 83 Q90 78 82 83 Z" fill="#FFF" stroke="${ink}" stroke-width="2.4"/>`);
+      p.push(`<ellipse cx="77" cy="62" rx="4.5" ry="5" fill="${ink}"/><ellipse cx="103" cy="62" rx="4.5" ry="5" fill="${ink}"/><line x1="68" y1="53" x2="86" y2="59" stroke="${ink}" stroke-width="3.8"/><line x1="112" y1="53" x2="94" y2="59" stroke="${ink}" stroke-width="3.8"/><path d="M78 79 Q90 73 102 79" fill="none" stroke="${ink}" stroke-width="3.2"/>`);
     } else if (emo === 'tired') {
-      p.push(`<rect x="70" y="61" width="14" height="5" rx="2" fill="${ink}"/><rect x="96" y="61" width="14" height="5" rx="2" fill="${ink}"/><path d="M80 81 Q90 77 100 82" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`);
+      p.push(`<rect x="70" y="60" width="14" height="4.5" rx="2" fill="${ink}"/><rect x="96" y="60" width="14" height="4.5" rx="2" fill="${ink}"/><path d="M80 80 Q90 76 100 80" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`);
     } else if (emo === 'smug') {
-      p.push(`<ellipse cx="77" cy="63" rx="4.5" ry="5" fill="${ink}"/><ellipse cx="103" cy="63" rx="4.5" ry="5" fill="${ink}"/><path d="M70 55 L84 57 M96 53 Q104 49 111 54" fill="none" stroke="${ink}" stroke-width="3"/><path d="M78 78 Q92 84 106 73" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>`);
+      p.push(`<ellipse cx="77" cy="62" rx="4.5" ry="5" fill="${ink}"/><ellipse cx="103" cy="62" rx="4.5" ry="5" fill="${ink}"/><path d="M70 54 L84 56 M96 52 Q104 48 111 53" fill="none" stroke="${ink}" stroke-width="3"/><path d="M78 77 Q92 83 105 72" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>`);
     } else {
-      p.push(`<ellipse cx="77" cy="63" rx="4.5" ry="5.5" fill="${ink}"/><ellipse cx="103" cy="63" rx="4.5" ry="5.5" fill="${ink}"/><circle cx="78.5" cy="61" r="1.7" fill="#FFF"/><circle cx="104.5" cy="61" r="1.7" fill="#FFF"/><path d="M77 77 Q90 86 105 76" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>`);
-    }
-
-    if (icon === 'scroll') {
-      p.push(`<rect x="67" y="56" width="19" height="14" rx="4" fill="none" stroke="${ink}" stroke-width="2.8"/><rect x="94" y="56" width="19" height="14" rx="4" fill="none" stroke="${ink}" stroke-width="2.8"/><line x1="86" y1="63" x2="94" y2="63" stroke="${ink}" stroke-width="2.8"/>`);
-    }
-
-    if (isScarred) {
-      p.push(`<g transform="translate(107, 72) rotate(-20)"><rect x="-10" y="-4" width="20" height="8" rx="2.5" fill="#FFF3BF" stroke="${ink}" stroke-width="2"/></g>`);
+      p.push(`<ellipse cx="77" cy="62" rx="4.5" ry="5.5" fill="${ink}"/><ellipse cx="103" cy="62" rx="4.5" ry="5.5" fill="${ink}"/><circle cx="78.5" cy="60" r="1.7" fill="#FFF"/><circle cx="104.5" cy="60" r="1.7" fill="#FFF"/><path d="M77 76 Q90 85 104 75" fill="none" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>`);
     }
 
     const baseTransform = flip
       ? `translate(${x + 180 * scale}, ${y}) scale(${-scale}, ${scale})`
       : `translate(${x}, ${y}) scale(${scale})`;
-    return `<g transform="${baseTransform}" opacity="${opacity}"><g transform="rotate(${tilt} 90 120)">${p.join('')}</g></g>`;
+    return `<g transform="${baseTransform}"><g transform="rotate(${tilt} 90 120)">${p.join('')}</g></g>`;
+  }
+
+  // Unified Actor Dispatcher!
+  function drawCastActor(actor, opts = {}) {
+    const type = actor?.actorType || 'builder';
+    if (type === 'ai_bot') return drawAiBotFigure(opts);
+    if (type === 'duck') return drawRubberDuckFigure(opts);
+    if (type === 'glitch') {
+      const s = (opts.scale || 1) * 1.02;
+      return `<g transform="translate(${opts.x || 0}, ${(opts.y || 0) + 12}) scale(${s})">
+        <path d="M32 76 L0 56 L-6 82 M28 98 L-4 98 L-6 122 M36 118 L8 136 L14 156" fill="none" stroke="#121216" stroke-width="6.5" stroke-linecap="round"/>
+        <path d="M128 76 L160 56 L166 82 M132 98 L164 98 L166 122 M124 118 L152 136 L146 156" fill="none" stroke="#121216" stroke-width="6.5" stroke-linecap="round"/>
+        <ellipse cx="80" cy="92" rx="52" ry="54" fill="#23253A" stroke="#121216" stroke-width="4.2"/>
+        <path d="M28 84 Q80 68 132 84" fill="none" stroke="#FF3366" stroke-width="5"/>
+        <polygon points="44,48 73,59 50,68" fill="#FF3366" stroke="#121216" stroke-width="3"/>
+        <polygon points="116,48 87,59 110,68" fill="#FF3366" stroke="#121216" stroke-width="3"/>
+        <path d="M52 126 L62 115 L71 128 L80 115 L89 128 L98 115 L108 126" fill="#FFF" stroke="#121216" stroke-width="2.8"/>
+      </g>`;
+    }
+    return drawHumanDevFigure(actor || { actorType: 'builder', name: 'Builder' }, opts);
+  }
+
+  // Legacy wrapper for Cast tab file cards
+  function drawComicHero(char, opts) {
+    return drawCastActor(char && char.actorType ? char : { actorType: 'builder', name: char?.basename || 'Hero', seed: char?.seed }, opts);
   }
 
   function drawSpeechBubble({ x, y, width, text, speaker, tailX, tailY, align = 'left' }) {
@@ -786,17 +861,34 @@
     `;
   }
 
+  // Resolve speaker name -> unmistakable cast actor (Builder, AI Bot, Rubber Duck, Co-Author, or Glitch!)
+  function resolveCastActor(speakerName, storyCast, isSecondSlot = false) {
+    const cast = storyCast || {};
+    const builder = cast.builder || { name: 'Builder', actorType: 'builder' };
+    const sidekick = cast.sidekick || { name: 'Ducky', actorType: 'duck' };
+    const villain = cast.villain || { name: 'Glitch', actorType: 'glitch' };
+
+    const s = String(speakerName || '').trim().toLowerCase();
+    if (!s) return isSecondSlot ? sidekick : builder;
+    if (/\b(glitch|bug|error|crash|gremlin|monster)\b/.test(s) || s === villain.name.toLowerCase()) return villain;
+    if (s === builder.name.toLowerCase() || s.startsWith(builder.name.toLowerCase().slice(0, 4))) return builder;
+    if (s === sidekick.name.toLowerCase() || /\b(ducky|duck|claude|copilot|codex|bot|ai)\b/.test(s)) return sidekick;
+    return isSecondSlot ? sidekick : builder;
+  }
+
   // =========================================================================
-  // COMPOSABLE GRAPHIC-NOVEL PANEL RENDERER
+  // COMPOSABLE GRAPHIC-NOVEL PANEL RENDERER (Scott McCloud Clarity Rules!)
+  // - ZERO silent strangers: only characters who actually speak (or Glitch in battle) appear!
+  // - Strict Z-Order 2-speaker bubbles on BOTH wide and half panels!
+  // - Crisp foot nameplates under every actor!
   // =========================================================================
-  function renderComicPanelArt(panel, charactersByPath) {
-    const id = uid('c3');
+  function renderComicPanelArt(panel, charactersByPath, storyCast) {
+    const id = uid('c4');
     const isWide = panel.layout === 'wide';
     const W = isWide ? 760 : 460;
-    const H = 350;
+    const H = 375;
     const seed = hashPath((panel.commitHash || '') + (panel.id || '') + (panel.headline || ''));
 
-    // Read directed scene recipe (or deterministically compose one from panel type + seed)
     const dir = panel.scene || {};
     const setting = dir.setting && ENGINE_CATALOG.settings.includes(dir.setting)
       ? dir.setting
@@ -807,140 +899,160 @@
     const camera = dir.camera && ENGINE_CATALOG.cameras.includes(dir.camera)
       ? dir.camera
       : ENGINE_CATALOG.cameras[(seed >>> 7) % ENGINE_CATALOG.cameras.length];
-    const pose1 = dir.pose && ENGINE_CATALOG.poses.includes(dir.pose) ? dir.pose : 'heroic';
+    const pose1 = dir.pose && ENGINE_CATALOG.poses.includes(dir.pose) ? dir.pose : 'pointing';
     const pose2 = dir.pose2 && ENGINE_CATALOG.poses.includes(dir.pose2) ? dir.pose2 : 'thinking';
     const prop = dir.prop && ENGINE_CATALOG.props.includes(dir.prop) ? dir.prop : 'none';
 
-    const featured = (panel.featuredFiles || []).map((fp) => charactersByPath.get(fp) || fallbackCharacter(fp));
-    const hero1 = featured[0] || fallbackCharacter(panel.speakerFile || 'core.ts');
-    const hero2 = featured[1] || null;
+    const cast = storyCast || {
+      builder: { name: 'Builder', actorType: 'builder' },
+      sidekick: { name: 'Ducky', actorType: 'duck' },
+      villain: { name: 'Glitch', actorType: 'glitch' },
+    };
 
-    const dialogue = Array.isArray(panel.dialogue) && panel.dialogue.length > 0
-      ? panel.dialogue
-      : [{ speaker: hero1.basename, text: panel.speechBubble || panel.rawMessage || '' }];
+    const rawDialogue = Array.isArray(panel.dialogue) && panel.dialogue.length > 0
+      ? panel.dialogue.filter((d) => d && d.text)
+      : [{ speaker: cast.builder.name, text: panel.speechBubble || panel.rawMessage || '' }];
+
+    const hasSecondSpeaker = rawDialogue.length >= 2;
+    const actor1 = resolveCastActor(rawDialogue[0]?.speaker, cast, false);
+    const actor2 = hasSecondSpeaker ? resolveCastActor(rawDialogue[1]?.speaker, cast, true) : null;
+
+    // Avoid prop colliding with Speaker 2
+    const effectiveProp = (hasSecondSpeaker && ['bug_kaiju', 'car_headlights', 'server_fire', 'giant_clock', 'glitch_portal'].includes(prop))
+      ? 'none'
+      : prop;
 
     let backdrop = renderSettingBackdrop(setting, mood, W, H, seed, id);
-    let propSvg = renderSceneProp(prop, W, H, isWide);
+    let propSvg = renderSceneProp(effectiveProp, W, H, isWide);
     let actors = '';
     let foreground = '';
+    let nameplates = '';
 
-    // Camera Framing Changes Composition Dramatically!
-    let h1HeadX = isWide ? 220 : 140;
-    let h1HeadY = 178;
-    let h2HeadX = isWide ? 540 : 335;
-    let h2HeadY = 182;
+    let h1HeadX = isWide ? 205 : 128;
+    let h1HeadY = 200;
+    let h2HeadX = isWide ? 555 : 338;
+    let h2HeadY = 205;
 
     if (setting === 'midnight_desk') {
-      h1HeadX = isWide ? 245 : 148;
-      actors = drawComicHero(hero1, { x: h1HeadX - 88, y: 138, scale: 1.0, pose: 'desk', emotion: 'tired' });
+      h1HeadX = isWide ? 225 : 145;
+      h1HeadY = 195;
+      actors = drawCastActor(actor1, { x: h1HeadX - 88, y: 162, scale: 0.96, pose: 'desk', emotion: 'tired' });
+      if (actor2) {
+        h2HeadX = isWide ? 470 : 322;
+        h2HeadY = 200;
+        actors += drawCastActor(actor2, { x: h2HeadX - 75, y: 175, scale: 0.8, flip: true, emotion: 'smug' });
+      }
       const clockText = /\d{2}:\d{2}/.test(panel.sfx || '') ? panel.sfx.replace(/!$/, '') : '02:14 AM';
       foreground = `
-        <rect x="0" y="${H - 74}" width="${W}" height="74" fill="#1F2433" stroke="#121216" stroke-width="4"/>
-        <rect x="0" y="${H - 74}" width="${W}" height="10" fill="#343A50"/>
-        <g transform="translate(${W - 165}, ${H - 154})">
-          <rect x="0" y="0" width="136" height="82" rx="6" fill="#0B132B" stroke="#121216" stroke-width="4"/>
-          <rect x="8" y="8" width="120" height="66" rx="3" fill="#0F2942"/>
-          <rect x="16" y="18" width="66" height="5" fill="#4CC9F0"/>
-          <rect x="16" y="30" width="96" height="5" fill="#63E6BE"/>
-          <rect x="26" y="42" width="74" height="5" fill="#FFD166"/>
-          <rect x="16" y="54" width="84" height="5" fill="#FF6B6B"/>
-          <rect x="56" y="82" width="24" height="14" fill="#121216"/>
+        <rect x="0" y="${H - 72}" width="${W}" height="72" fill="#1F2433" stroke="#121216" stroke-width="4"/>
+        <rect x="0" y="${H - 72}" width="${W}" height="9" fill="#343A50"/>
+        <g transform="translate(${W - 158}, ${H - 148})">
+          <rect x="0" y="0" width="132" height="78" rx="6" fill="#0B132B" stroke="#121216" stroke-width="4"/>
+          <rect x="8" y="8" width="116" height="62" rx="3" fill="#0F2942"/>
+          <rect x="16" y="18" width="64" height="5" fill="#4CC9F0"/>
+          <rect x="16" y="30" width="90" height="5" fill="#63E6BE"/>
+          <rect x="24" y="42" width="72" height="5" fill="#FFD166"/>
+          <rect x="16" y="54" width="80" height="5" fill="#FF6B6B"/>
+          <rect x="54" y="78" width="24" height="12" fill="#121216"/>
         </g>
-        <g transform="translate(20, ${H - 58})">
-          <rect x="0" y="0" width="112" height="34" rx="5" fill="#121216" stroke="#FF4D4F" stroke-width="2.5"/>
-          <text x="56" y="22" text-anchor="middle" font-family="monospace" font-size="15" font-weight="bold" fill="#FF4D4F">${esc(clockText)}</text>
+        <g transform="translate(18, ${H - 56})">
+          <rect x="0" y="0" width="108" height="32" rx="5" fill="#121216" stroke="#FF4D4F" stroke-width="2.5"/>
+          <text x="54" y="21" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#FF4D4F">${esc(clockText)}</text>
         </g>
       `;
-    } else if (camera === 'closeup') {
-      // Dramatic Close-Up Shot (big expressive shoulder-up portrait!)
-      h1HeadX = isWide ? 290 : 175;
-      h1HeadY = 170;
-      actors = `
-        ${drawComicHero(hero1, { x: h1HeadX - 135, y: 122, scale: 1.5, pose: pose1 })}
-        ${isWide && hero2 && prop === 'none' ? drawComicHero(hero2, { x: W - 265, y: 158, scale: 1.15, flip: true, pose: pose2 }) : ''}
-      `;
+      nameplates += drawFootNameplate(h1HeadX, H - 24, rawDialogue[0].speaker || actor1.name);
+      if (actor2) nameplates += drawFootNameplate(h2HeadX, H - 24, rawDialogue[1].speaker || actor2.name, '#4CC9F0', '#121216');
+    } else if (camera === 'closeup' && !actor2) {
+      h1HeadX = isWide ? 290 : 195;
+      h1HeadY = 186;
+      actors = drawCastActor(actor1, { x: h1HeadX - 130, y: 146, scale: 1.42, pose: pose1 });
+      nameplates += drawFootNameplate(h1HeadX, H - 26, rawDialogue[0].speaker || actor1.name);
     } else if (camera === 'split_vs') {
-      // Diagonal Comic VS Split-Screen!
       backdrop += `
-        <polygon points="${W * 0.56},0 ${W},0 ${W},${H} ${W * 0.42},${H}" fill="${MOODS[mood]?.dark || '#121216'}" opacity="0.34"/>
-        <line x1="${W * 0.56}" y1="0" x2="${W * 0.42}" y2="${H}" stroke="#121216" stroke-width="6"/>
+        <polygon points="${W * 0.54},0 ${W},0 ${W},${H} ${W * 0.44},${H}" fill="${MOODS[mood]?.dark || '#121216'}" opacity="0.32"/>
+        <line x1="${W * 0.54}" y1="0" x2="${W * 0.44}" y2="${H}" stroke="#121216" stroke-width="5.5"/>
       `;
-      h1HeadX = isWide ? 190 : 120;
-      h2HeadX = isWide ? 565 : 335;
-      actors = `
-        ${drawComicHero(hero1, { x: h1HeadX - 88, y: 142, scale: 1.0, pose: pose1 === 'heroic' ? 'battle' : pose1 })}
-        ${prop === 'bug_kaiju' ? '' : (hero2 ? drawComicHero(hero2, { x: h2HeadX - 88, y: 144, scale: 0.98, flip: true, pose: pose2 }) : '')}
-      `;
-    } else if (camera === 'low_angle') {
-      // Hero towering up from bottom edge!
-      h1HeadX = isWide ? 250 : 165;
-      h1HeadY = 158;
-      actors = `
-        ${drawComicHero(hero1, { x: h1HeadX - 115, y: 120, scale: 1.28, pose: pose1 })}
-        ${isWide && hero2 && prop === 'none' ? drawComicHero(hero2, { x: W - 245, y: 162, scale: 0.92, flip: true, pose: pose2 }) : ''}
-      `;
+      h1HeadX = isWide ? 185 : 118;
+      h2HeadX = isWide ? 565 : 342;
+      actors = drawCastActor(actor1, { x: h1HeadX - 84, y: 168, scale: 0.96, pose: pose1 === 'heroic' ? 'battle' : pose1 });
+      nameplates += drawFootNameplate(h1HeadX, H - 24, rawDialogue[0].speaker || actor1.name);
+      if (actor2) {
+        actors += drawCastActor(actor2, { x: h2HeadX - 84, y: 170, scale: 0.94, flip: true, pose: pose2 });
+        nameplates += drawFootNameplate(h2HeadX, H - 24, rawDialogue[1].speaker || actor2.name, actor2.actorType === 'glitch' ? '#E63946' : '#4CC9F0', actor2.actorType === 'glitch' ? '#FFF' : '#121216');
+      }
+    } else if (camera === 'low_angle' && !actor2) {
+      h1HeadX = isWide ? 280 : 185;
+      h1HeadY = 182;
+      actors = drawCastActor(actor1, { x: h1HeadX - 110, y: 150, scale: 1.2, pose: pose1 });
+      nameplates += drawFootNameplate(h1HeadX, H - 26, rawDialogue[0].speaker || actor1.name);
     } else if (camera === 'action_leap') {
-      // Dynamic diagonal leap across speed-lines!
-      backdrop += drawSpeedLines(W, H, W * 0.5, H * 0.55, 24, '#FFF', 0.18);
-      h1HeadX = isWide ? 245 : 155;
-      h1HeadY = 166;
-      actors = `
-        <g transform="rotate(-8 ${h1HeadX} 210)">${drawComicHero(hero1, { x: h1HeadX - 88, y: 132, scale: 1.02, pose: pose1 === 'heroic' ? 'running' : pose1 })}</g>
-        ${hero2 && prop === 'none' ? `<g transform="rotate(6 ${h2HeadX} 220)">${drawComicHero(hero2, { x: h2HeadX - 85, y: 148, scale: 0.9, flip: true, pose: pose2 })}</g>` : ''}
-      `;
+      backdrop += drawSpeedLines(W, H, W * 0.5, H * 0.6, 22, '#FFF', 0.16);
+      h1HeadX = isWide ? 200 : 124;
+      h2HeadX = isWide ? 550 : 340;
+      actors = `<g transform="rotate(-5 ${h1HeadX} 240)">${drawCastActor(actor1, { x: h1HeadX - 84, y: 164, scale: 0.96, pose: pose1 })}</g>`;
+      nameplates += drawFootNameplate(h1HeadX, H - 24, rawDialogue[0].speaker || actor1.name);
+      if (actor2) {
+        actors += `<g transform="rotate(4 ${h2HeadX} 240)">${drawCastActor(actor2, { x: h2HeadX - 82, y: 170, scale: 0.92, flip: true, pose: pose2 })}</g>`;
+        nameplates += drawFootNameplate(h2HeadX, H - 24, rawDialogue[1].speaker || actor2.name, actor2.actorType === 'glitch' ? '#E63946' : '#4CC9F0', actor2.actorType === 'glitch' ? '#FFF' : '#121216');
+      }
     } else {
-      // Wide / Two-Shot / Dutch Tilt framing
-      h1HeadX = isWide ? 215 : (hero2 && prop === 'none' ? 132 : 152);
-      h2HeadX = isWide ? 545 : 332;
-      actors = `
-        ${drawComicHero(hero1, { x: h1HeadX - 88, y: 142, scale: 0.98, pose: pose1 })}
-        ${hero2 && prop === 'none' ? drawComicHero(hero2, { x: h2HeadX - 85, y: 150, scale: 0.92, flip: true, pose: pose2 }) : ''}
-      `;
+      // Clean Staging: 1 centered/left speaker OR 2 speakers facing each other!
+      h1HeadX = actor2 ? (isWide ? 200 : 120) : (isWide ? 260 : 175);
+      h2HeadX = isWide ? 555 : 342;
+      actors = drawCastActor(actor1, { x: h1HeadX - 84, y: 168, scale: 0.96, pose: pose1 });
+      nameplates += drawFootNameplate(h1HeadX, H - 24, rawDialogue[0].speaker || actor1.name);
+      if (actor2) {
+        actors += drawCastActor(actor2, { x: h2HeadX - 82, y: 170, scale: 0.92, flip: true, pose: pose2 });
+        nameplates += drawFootNameplate(h2HeadX, H - 24, rawDialogue[1].speaker || actor2.name, actor2.actorType === 'glitch' ? '#E63946' : '#4CC9F0', actor2.actorType === 'glitch' ? '#FFF' : '#121216');
+      }
     }
 
-    // SFX Starburst (varied color combo per panel!)
+    // SFX Starburst positioned cleanly out of bubble path
     const sfxStyles = [
-      { fill: '#E63946', burstFill: '#FFD166', rotate: -9 },
-      { fill: '#FFF', burstFill: '#E63946', rotate: 9 },
+      { fill: '#E63946', burstFill: '#FFD166', rotate: -8 },
+      { fill: '#FFF', burstFill: '#E63946', rotate: 8 },
       { fill: '#121216', strokeText: 'none', burstFill: '#4CC9F0', rotate: -6 },
-      { fill: '#FFD166', burstFill: '#7209B7', rotate: 11 },
+      { fill: '#FFD166', burstFill: '#7209B7', rotate: 10 },
     ];
     const st = sfxStyles[seed % sfxStyles.length];
-    const sfxSvg = setting === 'midnight_desk'
+    const sfxSvg = (setting === 'midnight_desk' || (!isWide && hasSecondSpeaker))
       ? ''
-      : drawComicSFX(W - 84, 80, panel.sfx || 'ZAP!', { ...st, scale: 0.88 });
+      : drawComicSFX(W - 76, 62, panel.sfx || 'ZAP!', { ...st, scale: 0.8 });
 
-    // Speech Bubbles (2-way banter on wide panels AND when two heroes are visible!)
+    // STRICT Z-ORDER SPEECH BUBBLES (Top-Left Bubble 1 -> Mid-Right Bubble 2!)
+    // Works cleanly on BOTH wide AND half-width panels!
     let bubbles = '';
-    if (dialogue[0] && dialogue[0].text) {
-      const b1W = isWide ? 280 : 240;
+    if (rawDialogue[0] && rawDialogue[0].text) {
+      const b1W = isWide ? 290 : 246;
       bubbles += drawSpeechBubble({
-        x: isWide ? 20 : 14,
-        y: 52,
+        x: 14,
+        y: 44,
         width: b1W,
-        speaker: dialogue[0].speaker,
-        text: dialogue[0].text,
-        tailX: h1HeadX - 8,
-        tailY: h1HeadY - 8,
+        speaker: rawDialogue[0].speaker || actor1.name,
+        text: rawDialogue[0].text,
+        tailX: h1HeadX - 4,
+        tailY: h1HeadY - 4,
         align: 'left',
       });
     }
-    if (isWide && dialogue[1] && dialogue[1].text && hero2) {
-      const b2W = 250;
+    if (hasSecondSpeaker && rawDialogue[1] && rawDialogue[1].text && actor2) {
+      const b2W = isWide ? 275 : 238;
+      const b2X = isWide ? Math.max(324, W - b2W - 144) : W - b2W - 14;
+      const b2Y = isWide ? 62 : 106;
       bubbles += drawSpeechBubble({
-        x: Math.max(316, W - b2W - 148),
-        y: 62,
+        x: b2X,
+        y: b2Y,
         width: b2W,
-        speaker: dialogue[1].speaker,
-        text: dialogue[1].text,
-        tailX: h2HeadX + 8,
-        tailY: h2HeadY - 8,
+        speaker: rawDialogue[1].speaker || actor2.name,
+        text: rawDialogue[1].text,
+        tailX: h2HeadX + 4,
+        tailY: h2HeadY - 4,
         align: 'right',
       });
     }
 
-    const narratorSvg = drawNarratorBox(panel.narratorBox || '', isWide ? 540 : 350);
-    const dutchWrapStart = camera === 'dutch_tilt' ? `<g transform="rotate(-3.2 ${W / 2} ${H / 2}) scale(1.06) translate(${-W * 0.03}, ${-H * 0.03})">` : '<g>';
+    const narratorSvg = drawNarratorBox(panel.narratorBox || '', isWide ? 550 : 390);
+    const dutchWrapStart = camera === 'dutch_tilt' ? `<g transform="rotate(-2.6 ${W / 2} ${H / 2}) scale(1.05) translate(${-W * 0.025}, ${-H * 0.025})">` : '<g>';
 
     return `
       <svg viewBox="0 0 ${W} ${H}" class="panel-scene-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
@@ -950,10 +1062,25 @@
           ${actors}
           ${foreground}
         </g>
+        ${nameplates}
         ${sfxSvg}
         ${bubbles}
         ${narratorSvg}
         <rect x="2" y="2" width="${W - 4}" height="${H - 4}" fill="none" stroke="#121216" stroke-width="4"/>
+      </svg>
+    `;
+  }
+
+  // Portrait for "Meet the Cast" strip on Cover & Cast tab!
+  function renderCastPortrait(actor) {
+    const id = uid('cp');
+    const bg = actor?.actorType === 'ai_bot' ? '#CAF0F8' : actor?.actorType === 'duck' ? '#FFF3BF' : actor?.actorType === 'glitch' ? '#FFCCD5' : '#DBEAFE';
+    return `
+      <svg viewBox="0 0 180 180" class="cast-portrait-svg" xmlns="http://www.w3.org/2000/svg">
+        <defs><pattern id="${id}_d" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.3" fill="#121216" opacity="0.12"/></pattern></defs>
+        <rect width="180" height="180" fill="${bg}"/>
+        <rect width="180" height="180" fill="url(#${id}_d)"/>
+        ${drawCastActor(actor, { x: 0, y: 12, scale: 1.0, pose: 'heroic' })}
       </svg>
     `;
   }
@@ -967,52 +1094,59 @@
         <defs><pattern id="${id}_dots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.4" fill="#121216" opacity="0.14"/></pattern></defs>
         <rect width="180" height="180" fill="${character.isDeleted ? '#E7F5FF' : pal.light}"/>
         <rect width="180" height="180" fill="url(#${id}_dots)"/>
-        ${drawSpeedLines(180, 180, 90, 95, 16, pal.main, 0.16)}
-        ${drawComicHero(character, { x: 0, y: 12, scale: 1.0, pose: character.isDeleted ? 'ghost' : 'heroic' })}
+        <rect x="44" y="34" width="92" height="114" rx="10" fill="#FFF" stroke="#121216" stroke-width="4"/>
+        <rect x="44" y="34" width="92" height="28" rx="6" fill="${pal.main}" stroke="#121216" stroke-width="4"/>
+        <text x="90" y="53" text-anchor="middle" font-family="monospace" font-size="13" font-weight="bold" fill="#FFF">${esc((character.ext || 'FILE').toUpperCase().slice(0, 6))}</text>
+        <rect x="58" y="76" width="64" height="7" rx="3" fill="#121216" opacity="0.22"/>
+        <rect x="58" y="92" width="48" height="7" rx="3" fill="${pal.main}" opacity="0.7"/>
+        <rect x="58" y="108" width="58" height="7" rx="3" fill="#121216" opacity="0.22"/>
+        <rect x="58" y="124" width="36" height="7" rx="3" fill="#121216" opacity="0.22"/>
       </svg>
     `;
   }
 
   function renderDuoArt(duo, charA, charB) {
     const id = uid('duo3');
-    const a = charA || fallbackCharacter(duo.fileA);
-    const b = charB || fallbackCharacter(duo.fileB);
     return `
-      <svg viewBox="0 0 380 175" class="duo-svg" xmlns="http://www.w3.org/2000/svg">
-        <defs><pattern id="${id}_dots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.4" fill="#121216" opacity="0.14"/></pattern></defs>
-        <polygon points="0,0 200,0 180,175 0,175" fill="#BDE0FE"/>
-        <polygon points="200,0 380,0 380,175 180,175" fill="#FFCCD5"/>
-        <rect width="380" height="175" fill="url(#${id}_dots)"/>
-        <line x1="200" y1="0" x2="180" y2="175" stroke="#121216" stroke-width="4.5"/>
-        <polyline points="122,94 162,74 182,102 216,76 258,96" fill="none" stroke="#121216" stroke-width="8" stroke-linejoin="round"/>
-        <polyline points="122,94 162,74 182,102 216,76 258,96" fill="none" stroke="#FFD166" stroke-width="4" stroke-linejoin="round"/>
-        ${drawComicHero(a, { x: 8, y: 10, scale: 0.86, pose: 'pointing' })}
-        ${drawComicHero(b, { x: 218, y: 10, scale: 0.86, flip: true, pose: 'heroic' })}
-        <circle cx="190" cy="88" r="26" fill="#121216" transform="translate(3,3)"/>
-        <circle cx="190" cy="88" r="26" fill="#FFD166" stroke="#121216" stroke-width="3.5"/>
-        <text x="190" y="94" text-anchor="middle" font-family="'Bangers', 'Impact', sans-serif" font-size="18" fill="#121216">${duo.bondStrength}%</text>
+      <svg viewBox="0 0 380 140" class="duo-svg" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="0,0 200,0 180,140 0,140" fill="#BDE0FE"/>
+        <polygon points="200,0 380,0 380,140 180,140" fill="#FFCCD5"/>
+        <line x1="200" y1="0" x2="180" y2="140" stroke="#121216" stroke-width="4"/>
+        <polyline points="116,72 158,54 180,82 214,56 264,74" fill="none" stroke="#121216" stroke-width="7" stroke-linejoin="round"/>
+        <polyline points="116,72 158,54 180,82 214,56 264,74" fill="none" stroke="#FFD166" stroke-width="3.5" stroke-linejoin="round"/>
+        <rect x="18" y="42" width="112" height="54" rx="8" fill="#FFF" stroke="#121216" stroke-width="3.5"/>
+        <text x="74" y="74" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="bold" fill="#121216">${esc((duo.baseA || '').slice(0, 14))}</text>
+        <rect x="250" y="42" width="112" height="54" rx="8" fill="#FFF" stroke="#121216" stroke-width="3.5"/>
+        <text x="306" y="74" text-anchor="middle" font-family="monospace" font-size="11.5" font-weight="bold" fill="#121216">${esc((duo.baseB || '').slice(0, 14))}</text>
+        <circle cx="190" cy="70" r="24" fill="#FFD166" stroke="#121216" stroke-width="3.5"/>
+        <text x="190" y="76" text-anchor="middle" font-family="'Bangers', sans-serif" font-size="17" fill="#121216">${duo.bondStrength}%</text>
       </svg>
     `;
   }
 
-  function renderCoverTeamArt(characters, repoTitle) {
-    const id = uid('cov3');
-    const c0 = characters[0] || fallbackCharacter('core.ts');
-    const c1 = characters[1] || fallbackCharacter('ui.tsx');
-    const c2 = characters[2] || fallbackCharacter('world.js');
+  // Cover Splash Art starring THE ACTUAL BUILDER + SIDEKICK (not random file capes!)
+  function renderCoverTeamArt(storyCast, repoTitle, coverSetting = 'rooftop_sunrise') {
+    const id = uid('cov4');
+    const cast = storyCast && storyCast.builder ? storyCast : {
+      builder: { name: 'Builder', actorType: 'builder' },
+      sidekick: { name: 'Ducky', actorType: 'duck' },
+      villain: { name: 'Glitch', actorType: 'glitch' },
+    };
     return `
-      <svg viewBox="0 0 760 360" class="cover-splash-svg" xmlns="http://www.w3.org/2000/svg">
-        ${renderSettingBackdrop('rooftop_sunrise', 'golden_hour', 760, 360, hashPath(repoTitle || 'cover'), id)}
-        ${drawComicHero(c1, { x: 75, y: 145, scale: 1.05, pose: 'battle' })}
-        ${drawComicHero(c2, { x: 495, y: 145, scale: 1.05, flip: true, pose: 'pointing' })}
-        ${drawComicHero(c0, { x: 275, y: 105, scale: 1.24, pose: 'victory', emotion: 'confident' })}
-        ${drawComicSFX(655, 76, 'ISSUE #1!', { fill: '#FFF', burstFill: '#E63946', rotate: 8, scale: 1.05 })}
+      <svg viewBox="0 0 760 350" class="cover-splash-svg" xmlns="http://www.w3.org/2000/svg">
+        ${renderSettingBackdrop(coverSetting, 'golden_hour', 760, 350, hashPath(repoTitle || 'cover'), id)}
+        ${drawCastActor(cast.builder, { x: 165, y: 120, scale: 1.18, pose: 'pointing', emotion: 'confident' })}
+        ${drawCastActor(cast.sidekick, { x: 430, y: 136, scale: 1.06, flip: true, emotion: 'confident' })}
+        ${drawFootNameplate(268, 322, cast.builder.name, '#121216', '#FFE066')}
+        ${drawFootNameplate(520, 322, cast.sidekick.name, '#4CC9F0', '#121216')}
+        ${drawComicSFX(655, 76, 'ISSUE #1!', { fill: '#FFF', burstFill: '#E63946', rotate: 8, scale: 1.02 })}
       </svg>
     `;
   }
 
   global.ComicEngine = {
     CATALOG: ENGINE_CATALOG,
+    renderCastPortrait,
     renderCharacterAvatar,
     renderComicPanelArt,
     renderDuoArt,

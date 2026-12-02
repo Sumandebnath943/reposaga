@@ -251,6 +251,94 @@
     };
   }
 
+  // Extract clean plain-English pitch from README.md (strips markdown headings, links, badges, code blocks)
+  function extractReadmePitch(readmeRaw, fallbackDesc) {
+    if (readmeRaw) {
+      const cleaned = String(readmeRaw)
+        .replace(/```[\s\S]*?```/g, '')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/^#+\s+.*$/gm, '')
+        .replace(/^>\s*/gm, '')
+        .replace(/[*_`~]/g, '')
+        .split(/\r?\n\r?\n/)
+        .map((p) => p.replace(/\s+/g, ' ').trim())
+        .filter((p) => p.length > 28 && !/^(npm |yarn |pnpm |git |install|run |usage|license)/i.test(p));
+      if (cleaned[0]) {
+        const s = cleaned[0];
+        return s.length > 180 ? s.slice(0, 177).replace(/\s+\S*$/, '') + '…' : s;
+      }
+    }
+    return fallbackDesc || '';
+  }
+
+  // Build the Crystal-Clear 3-Role Cast for ANY repo (Builder + AI Bot/Co-Author/Ducky + Glitch!)
+  function buildStoryCast(authors, commits, worldName) {
+    const leadName = firstName(authors?.[0]?.name || commits?.[0]?.author || 'Builder');
+    const allCo = (commits || []).flatMap((c) => c.coAuthors || []);
+    const aiMatch = allCo.find((name) => /\b(claude|copilot|codex|gemini|gpt|cursor|ai|bot)\b/i.test(name));
+
+    let sidekick;
+    if (aiMatch) {
+      const botLabel = /\bclaude\b/i.test(aiMatch)
+        ? 'Claude'
+        : /\bcodex\b/i.test(aiMatch)
+        ? 'Codex'
+        : /\bcopilot\b/i.test(aiMatch)
+        ? 'Copilot'
+        : 'Bot';
+      sidekick = {
+        name: botLabel,
+        actorType: 'ai_bot',
+        role: 'AI Co-Pilot',
+        blurb: `Floating coding sidekick who co-authored commits on ${worldName}.`,
+      };
+    } else if (authors && authors.length >= 2 && (authors[1].commits || 0) >= 2) {
+      const coName = firstName(authors[1].name);
+      sidekick = {
+        name: coName,
+        actorType: 'coauthor',
+        role: 'Co-Builder',
+        blurb: `Teammate helping build ${worldName} (${authors[1].commits} commits).`,
+      };
+    } else {
+      sidekick = {
+        name: 'Ducky',
+        actorType: 'duck',
+        role: 'Rubber Duck Critic',
+        blurb: 'Sarcastic desk duck who questions every bold 2 AM decision.',
+      };
+    }
+
+    return {
+      builder: {
+        name: leadName,
+        actorType: 'builder',
+        role: 'The Builder',
+        blurb: `Creator of ${worldName}.`,
+      },
+      sidekick,
+      villain: {
+        name: 'Glitch',
+        actorType: 'glitch',
+        role: 'The Bug Gremlin',
+        blurb: 'Shows up uninvited right when everything finally works.',
+      },
+    };
+  }
+
+  // Pull a real human detail from commit.body if available!
+  function extractBodyDetail(body) {
+    if (!body) return '';
+    const cleaned = String(body)
+      .replace(/^[-*•]\s*/gm, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleaned.length < 16) return '';
+    const firstSentence = cleaned.split(/(?<=[.!?])\s+/)[0] || cleaned;
+    return firstSentence.length > 110 ? firstSentence.slice(0, 107).replace(/\s+\S*$/, '') + '…' : firstSentence;
+  }
+
   function craftPanelStory(commit, ctx, usedTemplatesOrState) {
     const state = usedTemplatesOrState && usedTemplatesOrState.usedTemplates
       ? usedTemplatesOrState
@@ -260,9 +348,13 @@
     const sceneType = BEAT_TO_SCENE[beat] || 'CHAPTER_CLIMAX';
     const scene = directScene(commit, beat, ctx, state);
     const topic = extractTopic(commit.subject);
-    const creator = firstName(commit.author);
+    const bodyDetail = extractBodyDetail(commit.body);
+    const cast = ctx.cast || buildStoryCast([{ name: commit.author }], [commit], ctx.worldName);
+    const creator = cast.builder.name;
+    const buddy = cast.sidekick.name;
     const world = shortWorld(ctx.worldName);
-    const [h1, h2] = pickBestSpeakers(ctx.topFiles, world);
+    const h1 = creator;
+    const h2 = beat === 'BOSS_BUG' ? cast.villain.name : buddy;
     const seed = hashStr((commit.shortHash || '') + topic + ctx.panelIndex);
     const clock = formatClock(commit);
 
@@ -688,6 +780,9 @@
     const chosen = pickUnique(templates[beat] || templates.ADVENTURE_BEAT, usedTemplates, seed);
     const dialogue = [{ speaker: h1, text: chosen.line1 }];
     if (h2) dialogue.push({ speaker: h2, text: chosen.line2 });
+    const richCaption = bodyDetail && bodyDetail.length > 22
+      ? `${chosen.caption} (${bodyDetail})`
+      : chosen.caption;
 
     return {
       sceneType,
@@ -696,7 +791,7 @@
       badge: chosen.badge,
       narratorBox: chosen.narrator,
       headline: chosen.headline,
-      caption: chosen.caption,
+      caption: richCaption,
       speechBubble: chosen.line1,
       dialogue,
     };
@@ -777,6 +872,8 @@
 
   const api = {
     createDirectorState,
+    extractReadmePitch,
+    buildStoryCast,
     cleanNick,
     humanizeRepoWorld,
     extractTopic,

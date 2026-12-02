@@ -60,10 +60,30 @@
 
     const animClass = direction === 'prev' ? 'flip-prev' : direction === 'next' ? 'flip-next' : '';
 
-    // Page 0: Illustrated Comic Book Cover!
+    // Page 0: Illustrated Comic Book Cover + "MEET THE CAST" intro strip!
     if (currentPage === 0) {
       const m = currentStory.meta || {};
       const arcCount = (currentStory.chapters || []).length;
+      const cast = currentStory.cast || {
+        builder: { name: (currentStory.authors?.[0]?.name || 'Builder').split(/\s+/)[0], actorType: 'builder', role: 'The Builder', blurb: `Creator of ${m.repoName || 'this project'}.` },
+        sidekick: { name: 'Ducky', actorType: 'duck', role: 'Rubber Duck Critic', blurb: 'Questions every bold 2 AM decision.' },
+        villain: { name: 'Glitch', actorType: 'glitch', role: 'The Bug Gremlin', blurb: 'Shows up right when everything works.' },
+      };
+      const castList = [cast.builder, cast.sidekick, cast.villain].filter(Boolean);
+      const castHtml = castList
+        .map(
+          (actor) => `
+            <div class="cover-cast-chip">
+              ${window.ComicEngine.renderCastPortrait(actor)}
+              <div class="cover-cast-text">
+                <div class="cover-cast-name">${esc(actor.name)} <span class="cover-cast-role">· ${esc(actor.role)}</span></div>
+                <div class="cover-cast-blurb">${esc(actor.blurb || '')}</div>
+              </div>
+            </div>
+          `
+        )
+        .join('');
+
       slot.innerHTML = `
         <section class="comic-sheet cover-sheet ${animClass}">
           <div class="cover-top-strip">
@@ -80,18 +100,24 @@
           </div>
 
           <div class="cover-splash-frame">
-            ${window.ComicEngine.renderCoverTeamArt(currentStory.characters || [], m.issueTitle || m.repoName)}
+            ${window.ComicEngine.renderCoverTeamArt(cast, m.issueTitle || m.repoName)}
           </div>
+
+          <div class="cover-cast-strip">${castHtml}</div>
 
           <div class="cover-footer">
             <p class="cover-blurb">${esc(m.tagline || '')}</p>
-            <button type="button" class="btn btn-primary" id="openComicCoverBtn" style="padding:10px 18px;font-size:0.9rem;">
-              Open Page 1 →
-            </button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              ${!m.aiScripted ? `<button type="button" class="btn btn-ai" id="coverAiBtn">✨ Direct Story with AI</button>` : ''}
+              <button type="button" class="btn btn-primary" id="openComicCoverBtn" style="padding:10px 18px;font-size:0.9rem;">
+                Open Page 1 →
+              </button>
+            </div>
           </div>
         </section>
       `;
       $('#openComicCoverBtn')?.addEventListener('click', () => goToPage(1, 'next'));
+      $('#coverAiBtn')?.addEventListener('click', () => $('#aiDrawerBtn')?.click());
       return;
     }
 
@@ -130,7 +156,7 @@
 
     const panelsHtml = orderedPanels
       .map((p) => {
-        const svg = window.ComicEngine.renderComicPanelArt(p, charMap);
+        const svg = window.ComicEngine.renderComicPanelArt(p, charMap, currentStory.cast);
         return `
           <article class="comic-panel ${p.layout === 'wide' ? 'wide' : ''}" data-panel-id="${esc(p.id)}">
             <div class="panel-art-wrap">${svg}</div>
@@ -309,7 +335,7 @@
     const sc = panel.scene || {};
     $('#modalBody').innerHTML = `
       <div style="border:2.5px solid var(--ink);margin-bottom:12px;overflow:hidden;">
-        ${window.ComicEngine.renderComicPanelArt({ ...panel, layout: 'wide' }, charMap)}
+        ${window.ComicEngine.renderComicPanelArt({ ...panel, layout: 'wide' }, charMap, currentStory.cast)}
       </div>
       <p style="font-size:0.94rem;margin-top:0;font-weight:600;">${esc(panel.caption)}</p>
       <div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-family:var(--font-mono);font-size:0.79rem;margin-bottom:10px;">
@@ -394,7 +420,7 @@
         const res = await window.GitHubComicBridge.callBrowserAi(cfg, [
           { role: 'system', content: 'Reply in 6 words like a comic narrator.' },
           { role: 'user', content: 'Confirm live.' },
-        ], 60);
+        ], 450);
         setAiFeedback(`✓ Connected (${res.modelUsed}): "${res.content.trim()}"`, false);
       }
     } catch (err) {
@@ -448,7 +474,7 @@
       const ghRef = window.GitHubComicBridge.parseGitHubRef(trimmed);
       let story;
       if (ghRef) {
-        story = await window.GitHubComicBridge.analyzeGitHubRepo(trimmed);
+        story = await window.GitHubComicBridge.analyzeGitHubRepo(trimmed, isLocalServer);
       } else if (isLocalServer) {
         const res = await fetch('/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repoPath: trimmed }) });
         const data = await res.json();
@@ -547,7 +573,12 @@
     $('#aiBaseUrlInput').value = saved.baseUrl || PROVIDER_UI[$('#aiProviderSelect').value]?.defaultBaseUrl || '';
     $('#aiKeyInput').value = saved.apiKey || '';
     $('#aiModelInput').value = saved.model || PROVIDER_UI[$('#aiProviderSelect').value]?.defaultModel || 'openrouter/free';
-    if (saved.tone) $('#aiToneSelect').value = saved.tone;
+    if (saved.tone) {
+      const toneSel = $('#aiToneSelect');
+      if (toneSel && Array.from(toneSel.options).some((o) => o.value === saved.tone)) {
+        toneSel.value = saved.tone;
+      }
+    }
 
     $('#aiProviderSelect')?.addEventListener('change', () => syncAiProviderFields(true));
     $('#aiDrawerBtn')?.addEventListener('click', async () => {

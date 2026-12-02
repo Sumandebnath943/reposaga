@@ -59,12 +59,11 @@
     return null;
   }
 
-  async function analyzeGitHubRepo(input) {
+  async function analyzeGitHubRepo(input, useLocalProxy = false) {
     const ref = parseGitHubRef(input);
     if (!ref) throw new Error('Enter a GitHub repo like "owner/repo" or "https://github.com/owner/repo".');
 
-    // 1-hour localStorage cache so reloading or re-styling a repo uses 0 GitHub API calls!
-    const cacheKey = `reposaga_gh_v3_${ref.owner.toLowerCase()}/${ref.repo.toLowerCase()}`;
+    const cacheKey = `reposaga_gh_v4_${ref.owner.toLowerCase()}/${ref.repo.toLowerCase()}`;
     try {
       const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
       if (cached && Date.now() - cached.ts < 60 * 60 * 1000 && cached.story) {
@@ -72,71 +71,98 @@
       }
     } catch {}
 
-    const headers = { Accept: 'application/vnd.github+json' };
-    const [repoRes, page1Res] = await Promise.all([
-      fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}`, { headers }),
-      fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/commits?per_page=100&page=1`, { headers }),
-    ]);
+    let repoInfo, rawList, readme = '', pkgDescription = '', frameworks = [], detailMap = new Map();
 
-    if (!repoRes.ok) {
-      if (repoRes.status === 404) throw new Error(`GitHub repo not found (or private): ${ref.owner}/${ref.repo}`);
-      if (repoRes.status === 403) throw new Error('GitHub public API rate limit reached (60 req/hr). Try again shortly or run locally.');
-      throw new Error(`GitHub API error (${repoRes.status})`);
-    }
-    if (!page1Res.ok) throw new Error(`Could not load commits (${page1Res.status})`);
+    if (useLocalProxy) {
+      const pRes = await fetch('/api/github', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ owner: ref.owner, repo: ref.repo }),
+      });
+      const pData = await pRes.json();
+      if (!pRes.ok) throw new Error(pData.error || 'Local GitHub proxy failed');
+      repoInfo = pData.repoInfo;
+      rawList = pData.commits;
+      readme = pData.readme || '';
+      pkgDescription = pData.pkgDescription || '';
+      frameworks = pData.frameworks || [];
+      for (const [sha, det] of Object.entries(pData.details || {})) detailMap.set(sha, det);
+    } else {
+      const headers = { Accept: 'application/vnd.github+json' };
+      const [repoRes, readmeRes, page1Res] = await Promise.all([
+        fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}`, { headers }),
+        fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/readme`, { headers }).catch(() => null),
+        fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/commits?per_page=100&page=1`, { headers }),
+      ]);
 
-    const repoInfo = await repoRes.json();
-    let rawList = await page1Res.json();
-    if (!Array.isArray(rawList) || rawList.length === 0) {
-      throw new Error('This repository has no commits.');
-    }
+      if (!repoRes.ok) {
+        if (repoRes.status === 404) throw new Error(`GitHub repo not found (or private): ${ref.owner}/${ref.repo}`);
+        if (repoRes.status === 403) throw new Error('GitHub public API rate limit reached (60 req/hr). Try again shortly or run locally.');
+        throw new Error(`GitHub API error (${repoRes.status})`);
+      }
+      if (!page1Res.ok) throw new Error(`Could not load commits (${page1Res.status})`);
 
-    // Paginate up to 500 commits (5 pages × 100) so long repos capture the FULL journey!
-    if (rawList.length === 100) {
-      for (let page = 2; page <= 5; page++) {
+      repoInfo = await repoRes.json();
+      rawList = await page1Res.json();
+      if (!Array.isArray(rawList) || rawList.length === 0) {
+        throw new Error('This repository has no commits.');
+      }
+
+      if (readmeRes && readmeRes.ok) {
         try {
-          const nextRes = await fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/commits?per_page=100&page=${page}`, { headers });
-          if (!nextRes.ok) break;
-          const chunk = await nextRes.json();
-          if (!Array.isArray(chunk) || chunk.length === 0) break;
-          rawList = rawList.concat(chunk);
-          if (chunk.length < 100) break;
-        } catch {
-          break;
+          const rd = await readmeRes.json();
+          if (rd.content) {
+            const bin = atob(rd.content.replace(/\s+/g, ''));
+            readme = new TextDecoder('utf-8').decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))).slice(0, 2600);
+          }
+        } catch {}
+      }
+
+      if (rawList.length === 100) {
+        for (let page = 2; page <= 5; page++) {
+          try {
+            const nextRes = await fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/commits?per_page=100&page=${page}`, { headers });
+            if (!nextRes.ok) break;
+            const chunk = await nextRes.json();
+            if (!Array.isArray(chunk) || chunk.length === 0) break;
+            rawList = rawList.concat(chunk);
+            if (chunk.length < 100) break;
+          } catch { break; }
         }
       }
+
+      const orderedTmp = rawList.slice().reverse();
+      const keyIndices = new Set([0, orderedTmp.length - 1]);
+      const step = Math.max(1, Math.floor(orderedTmp.length / 5));
+      for (let i = 0; i < orderedTmp.length && keyIndices.size < Math.min(6, orderedTmp.length); i += step) {
+        keyIndices.add(i);
+      }
+      await Promise.all(
+        Array.from(keyIndices).map(async (idx) => {
+          const sha = orderedTmp[idx].sha;
+          try {
+            const r = await fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/commits/${sha}`, { headers });
+            if (r.ok) detailMap.set(sha, await r.json());
+          } catch {}
+        })
+      );
     }
 
-    // Chronological order (oldest -> newest among fetched window)
     const ordered = rawList.slice().reverse();
-
-    // Pick up to 6 spread-out key commits for file-diff details (keeps API usage ~8 calls/repo -> 7+ repos/hr!)
-    const keyIndices = new Set([0, ordered.length - 1]);
-    const step = Math.max(1, Math.floor(ordered.length / 5));
-    for (let i = 0; i < ordered.length && keyIndices.size < Math.min(6, ordered.length); i += step) {
-      keyIndices.add(i);
-    }
-
-    const detailMap = new Map();
-    await Promise.all(
-      Array.from(keyIndices).map(async (idx) => {
-        const sha = ordered[idx].sha;
-        try {
-          const r = await fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/commits/${sha}`, { headers });
-          if (r.ok) detailMap.set(sha, await r.json());
-        } catch {
-          // ignore individual detail failure
-        }
-      })
-    );
 
     const commits = ordered.map((c) => {
       const detail = detailMap.get(c.sha);
       const isoDate = c.commit?.author?.date || new Date().toISOString();
       const d = new Date(isoDate);
       const hour = isNaN(d.getTime()) ? 12 : d.getHours();
-      const subject = (c.commit?.message || '(no message)').split('\n')[0].trim();
-      const lower = subject.toLowerCase();
+      const fullMsg = String(c.commit?.message || '(no message)');
+      const msgLines = fullMsg.split(/\r?\n/);
+      const subject = msgLines[0].trim() || '(no message)';
+      const rawBody = msgLines.slice(1).join('\n').trim();
+      const coAuthors = [];
+      for (const m of rawBody.matchAll(/Co-Authored-By:\s*([^<\r\n]+)/gi)) coAuthors.push(m[1].trim());
+      const body = rawBody.replace(/Co-Authored-By:[^\r\n]*/gi, '').replace(/\s+/g, ' ').trim().slice(0, 360);
+      const lower = `${subject} ${body}`.toLowerCase();
       const files = (detail?.files || []).map((f) => ({
         path: f.filename,
         added: f.additions || 0,
@@ -150,19 +176,21 @@
         hash: c.sha,
         shortHash: c.sha.slice(0, 7),
         author: c.commit?.author?.name || c.author?.login || 'Contributor',
+        coAuthors,
         isoDate,
         dateLabel: isoDate.slice(0, 10),
         hour,
         subject,
+        body,
         files,
         added,
         deleted,
         churn: added + deleted,
-        isFix: /\b(fix|bug|hotfix|patch|crash|error)\b/.test(lower),
-        isRevert: /\brevert\b/.test(lower),
+        isFix: /\b(fix|bug|hotfix|patch|crash|error|fail|500|broken)\b/.test(lower),
+        isRevert: /\brevert\b/.test(subject.toLowerCase()),
         isRefactor: /\b(refactor|rewrite|overhaul|migrate|clean|redesign)\b/.test(lower),
         isLateNight: hour >= 0 && hour < 5,
-        isRelease: /\b(release|v\d+\.\d+|launch|ship)\b/.test(lower),
+        isRelease: /\b(release|v\d+\.\d+|launch|ship)\b/.test(subject.toLowerCase()),
       };
     });
 
@@ -297,17 +325,19 @@
       chCommits.forEach((c) => chapterByCommit.set(c.shortHash, chIdx + 1));
     });
 
+    const worldPitch = global.StoryCraft.extractReadmePitch(readme, repoInfo.description || pkgDescription);
+    const cast = global.StoryCraft.buildStoryCast(authors, commits, worldName);
+
     const directorState = global.StoryCraft.createDirectorState();
     let globalPanelIdx = 0;
     const castFallbackPaths = characters.map((c) => c.path);
 
     const chapters = rawChapters.map((chCommits, chIdx) => {
       const chNum = chIdx + 1;
-      // Pick 2-3 varied commits per arc (prioritizing detailed commits + biggest/interesting ones)
       const scored = chCommits.map((c, idx) => ({
         c,
         idx,
-        score: (c.files.length > 0 ? 50 : 0) + (c.isFix || c.isRevert || c.isLateNight || c.isRefactor ? 20 : 0) + Math.sqrt(c.churn || 1),
+        score: (c.body ? 45 : 0) + (c.files.length > 0 ? 35 : 0) + (c.isFix || c.isRevert || c.isLateNight || c.isRefactor ? 20 : 0) + Math.sqrt(c.churn || 1),
       }));
       scored.sort((a, b) => b.score - a.score);
       const desired = chCommits.length >= 3 ? (chIdx === 0 || chIdx === rawChapters.length - 1 ? 3 : 2) : chCommits.length;
@@ -333,6 +363,7 @@
           c,
           {
             worldName,
+            cast,
             actNum: chNum,
             totalActs: rawChapters.length,
             isFirstPanel,
@@ -369,6 +400,7 @@
           filesChanged: c.files.length || 1,
           featuredFiles: topFiles,
           rawMessage: c.subject,
+          commitBody: c.body || '',
         };
       });
 
@@ -387,7 +419,6 @@
       };
     });
 
-    const leadCreator = authors[0]?.name ? authors[0].name.split(/\s+/)[0] : 'the crew';
     const storyResult = {
       meta: {
         repoName: `${ref.owner}/${ref.repo}`,
@@ -402,13 +433,13 @@
         dateStart: commits[0].dateLabel,
         dateEnd: commits[commits.length - 1].dateLabel,
         genre: 'COMIC CHRONICLE',
-        tagline: repoInfo.description
-          ? `${repoInfo.description} — as survived by ${leadCreator} across ${commits.length} dramatic scenes.`
-          : `How ${leadCreator} built ${worldName} through ambition, sudden plot twists, and sheer stubbornness.`,
+        tagline: worldPitch || `How ${cast.builder.name} & ${cast.sidekick.name} built ${worldName} from scratch.`,
         issueNumber: 1,
         generatedAt: new Date().toISOString(),
         isDemo: false,
       },
+      cast,
+      context: { worldPitch, readme, frameworks },
       authors,
       characters,
       duos,
@@ -434,18 +465,39 @@
     return storyResult;
   }
 
+  let browserLiveFree = [];
+  async function getBrowserOpenRouterFree() {
+    if (browserLiveFree.length) return browserLiveFree;
+    try {
+      const r = await fetch('https://openrouter.ai/api/v1/models');
+      const d = await r.json();
+      const ids = (d.data || [])
+        .filter((m) => typeof m.id === 'string' && m.id.endsWith(':free') && !/toolcall|1\.7b|flint|nano-omni|lightning/i.test(m.id))
+        .map((m) => m.id);
+      const rank = (id) => (/ernie.*flash/i.test(id) ? 1 : /nemotron.*ultra/i.test(id) ? 2 : /nemotron.*super/i.test(id) ? 3 : 4);
+      ids.sort((a, b) => rank(a) - rank(b));
+      browserLiveFree = ids;
+    } catch {}
+    return browserLiveFree;
+  }
+
   // Direct browser-side AI call for GitHub Pages static hosting (OpenRouter supports CORS!)
   async function callBrowserAi(config, messages, maxTokens = 6000) {
     const provider = config.provider || 'openrouter';
     let url = 'https://openrouter.ai/api/v1/chat/completions';
     const headers = { 'Content-Type': 'application/json' };
-    const model = (config.model || 'openrouter/free').trim();
+    const reqModel = (config.model || 'openrouter/free').trim();
 
+    let queue = [reqModel];
     if (provider === 'openrouter') {
       if (!config.apiKey) throw new Error('Paste your free OpenRouter API key (openrouter.ai/keys) to script comics on GitHub Pages.');
       headers.Authorization = `Bearer ${config.apiKey.trim()}`;
       headers['HTTP-Referer'] = window.location.href;
       headers['X-Title'] = 'RepoSaga';
+      const live = await getBrowserOpenRouterFree();
+      queue = reqModel === 'openrouter/free'
+        ? Array.from(new Set([...live.slice(0, 5), 'openrouter/free']))
+        : Array.from(new Set([reqModel, ...live.slice(0, 3), 'openrouter/free']));
     } else if (provider === 'ollama') {
       const base = (config.baseUrl || 'http://127.0.0.1:11434/v1').replace(/\/+$/, '');
       url = `${base}/chat/completions`;
@@ -458,19 +510,32 @@
       throw new Error('Cloudflare Workers AI blocks direct browser CORS — use OpenRouter (:free) on GitHub Pages, or run RepoSaga locally for Cloudflare.');
     }
 
-    const res = await fetch(url, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ model, temperature: 0.82, max_tokens: maxTokens, messages }),
-    });
-    const raw = await res.text();
-    if (!res.ok) {
-      let msg = raw.slice(0, 220);
-      try { msg = JSON.parse(raw)?.error?.message || msg; } catch {}
-      throw new Error(`AI error (${res.status}): ${msg}`);
+    let lastErr = new Error('AI call failed');
+    for (let i = 0; i < queue.length; i++) {
+      const activeModel = queue[i];
+      const res = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ model: activeModel, temperature: 0.82, max_tokens: maxTokens, messages }),
+      });
+      const raw = await res.text();
+      if (!res.ok) {
+        let msg = raw.slice(0, 220);
+        try { msg = JSON.parse(raw)?.error?.message || msg; } catch {}
+        lastErr = new Error(`AI error (${res.status}): ${msg}`);
+        if (i + 1 < queue.length && (res.status === 400 || res.status === 404 || res.status === 429 || res.status >= 500)) continue;
+        throw lastErr;
+      }
+      const data = JSON.parse(raw);
+      const content = String(data?.choices?.[0]?.message?.content || '').trim();
+      if (!content) {
+        lastErr = new Error(`Model ${activeModel} returned empty content.`);
+        if (i + 1 < queue.length) continue;
+        throw lastErr;
+      }
+      return { content, modelUsed: data?.model || activeModel };
     }
-    const data = JSON.parse(raw);
-    return { content: data?.choices?.[0]?.message?.content || '', modelUsed: data?.model || model };
+    throw lastErr;
   }
 
   function repairAndParseJson(raw) {
@@ -531,18 +596,25 @@
       commitsByCh.get(k).push(`${t.date}: ${t.subject}`);
     }
 
-    const BATCH = 3;
+    const BATCH = 2;
     const total = out.chapters.length;
     let storySoFar = '';
     let runningJoke = '';
     let lastModel = config.model || 'openrouter/free';
 
+    const cast = out.cast || {
+      builder: { name: 'Builder', role: 'The Builder' },
+      sidekick: { name: 'Ducky', role: 'Rubber Duck Critic' },
+      villain: { name: 'Glitch', role: 'The Bug Gremlin' },
+    };
     const cat = global.ComicEngine?.CATALOG || {};
-    const sysPrompt = `You are BOTH a Comedy Graphic-Novel Writer (XKCD x Spider-Verse x Arrested Development narrator) AND a Comic Art Director.
+    const sysPrompt = `You are BOTH a Comedy Graphic-Novel Writer (Calvin & Hobbes x XKCD x Spider-Verse) AND a Comic Art Director.
 Tone: ${config.tone || 'witty indie graphic novel'}.
-STRICT RULES:
-- ZERO git/tech slop: NEVER write "pushed to main", "refactored the codebase", "tectonic shift", "milestone", "enhanced functionality", or file extensions (.tsx/.js/.glb) in dialogue!
-- Translate real commits into human comedy, banter, ambition, 2 AM delusion, panic, and triumph with ONE continuous story and a running joke!
+STRICT CAST LOCK — ONLY use these 3 speakers: "${cast.builder.name}" (The Builder), "${cast.sidekick.name}" (${cast.sidekick.role}), or "${cast.villain.name}" (Bug Gremlin, only for real bugs/crashes). NEVER use filenames as speakers!
+STRICT STORY RULES:
+- Use the REAL README and commit details provided so the project's actual world & concrete incidents drive EVERY joke and dialogue!
+- Every 2-line dialogue MUST be a direct Call-and-Response (Line 2 directly answers Line 1!).
+- ZERO git/tech slop: NEVER write "pushed to main", "refactored the codebase", "tectonic shift", "milestone", "enhanced functionality", or file extensions!
 - Keep narratorBox <= 44 chars, each dialogue line <= 12 words, caption <= 18 words.
 - Direct EVERY panel with a unique "scene" (NEVER repeat setting, mood, or camera on consecutive panels!):
   setting: ${(cat.settings || []).join(', ')}
@@ -559,14 +631,18 @@ Output strictly valid JSON only.`;
 
       const digest = {
         repoName: story.meta.repoName,
+        whatThisProjectIs: story.context?.worldPitch || story.meta.tagline,
+        ...(isFirst && story.context?.readme ? { readmeExcerpt: story.context.readme.slice(0, 1200) } : {}),
+        cast: { builder: cast.builder.name, sidekick: cast.sidekick.name, villain: cast.villain.name },
         ...(storySoFar ? { storySoFar, runningJoke } : {}),
         arcs: batch.map((ch) => ({
           id: ch.id,
           arcNumber: ch.number,
-          allCommitsInArc: (commitsByCh.get(ch.number) || []).slice(0, 25),
+          allCommitsInArc: (commitsByCh.get(ch.number) || []).slice(0, 24),
           panels: ch.panels.map((p) => ({
-            id: p.id, date: p.date, hour: p.hour, author: p.author, commitMessage: p.rawMessage, added: p.added, deleted: p.deleted,
-            files: (p.featuredFiles || []).map(basename),
+            id: p.id, date: p.date, hour: p.hour, author: p.author, commitTitle: p.rawMessage,
+            ...(p.commitBody ? { commitDetails: p.commitBody.slice(0, 260) } : {}),
+            added: p.added, deleted: p.deleted,
           })),
         })),
       };
@@ -578,7 +654,7 @@ Output strictly valid JSON only.`;
       const { content, modelUsed } = await callBrowserAi(config, [
         { role: 'system', content: sysPrompt },
         { role: 'user', content: `Script Arcs ${s + 1}-${Math.min(total, s + BATCH)} of ${total}. Return ONLY valid JSON matching ${schema}\nContext:\n${JSON.stringify(digest)}` },
-      ], 3400);
+      ], 2800);
       lastModel = modelUsed;
 
       const script = repairAndParseJson(content);

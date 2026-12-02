@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadEnvFile } from './env.mjs';
 import { analyzeRepository } from './analyzer.mjs';
@@ -18,6 +19,124 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
 };
+
+let cachedGhToken = undefined;
+function getLocalGitHubToken() {
+  if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN.trim();
+  if (cachedGhToken !== undefined) return cachedGhToken;
+  try {
+    cachedGhToken = execFileSync('gh', ['auth', 'token'], { encoding: 'utf8', windowsHide: true, timeout: 4000 }).trim();
+  } catch {
+    cachedGhToken = '';
+  }
+  return cachedGhToken;
+}
+
+// Authenticated GitHub proxy for local server mode (5,000 req/hr instead of 60 req/hr!)
+async function fetchGitHubRepoDeep(owner, repo) {
+  const token = getLocalGitHubToken();
+  const headers = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'RepoSaga-Local',
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const [repoRes, readmeRes, pkgRes, page1Res] = await Promise.all([
+    fetch(`https://api.github.com/repos/${owner}/${repo}`, { headers }),
+    fetch(`https://api.github.com/repos/${owner}/${repo}/readme`, { headers }).catch(() => null),
+    fetch(`https://api.github.com/repos/${owner}/${repo}/contents/package.json`, { headers }).catch(() => null),
+    fetch(`https://api.github.com/repos/${owner}/${repo}/commits?per_page=100&page=1`, { headers }),
+  ]);
+
+  if (!repoRes.ok) {
+    if (repoRes.status === 404) throw new Error(`GitHub repo not found: ${owner}/${repo}`);
+    if (repoRes.status === 403) throw new Error('GitHub API rate limit reached.');
+    throw new Error(`GitHub API error (${repoRes.status})`);
+  }
+  if (!page1Res.ok) throw new Error(`Could not load commits (${page1Res.status})`);
+
+  const repoInfo = await repoRes.json();
+  let commits = await page1Res.json();
+  if (!Array.isArray(commits) || commits.length === 0) throw new Error('This repository has no commits.');
+
+  // Paginate up to 500 commits
+  if (commits.length === 100) {
+    for (let page = 2; page <= 5; page++) {
+      const r = await fetch(`https://api.github.com/repos/${owner}/${repo}/commits?per_page=100&page=${page}`, { headers });
+      if (!r.ok) break;
+      const chunk = await r.json();
+      if (!Array.isArray(chunk) || chunk.length === 0) break;
+      commits = commits.concat(chunk);
+      if (chunk.length < 100) break;
+    }
+  }
+
+  let readme = '';
+  if (readmeRes && readmeRes.ok) {
+    try {
+      const rd = await readmeRes.json();
+      if (rd.content) readme = Buffer.from(rd.content, 'base64').toString('utf8').slice(0, 2600);
+    } catch {}
+  }
+
+  let pkgDescription = '';
+  let frameworks = [];
+  if (pkgRes && pkgRes.ok) {
+    try {
+      const pd = await pkgRes.json();
+      if (pd.content) {
+        const pkg = JSON.parse(Buffer.from(pd.content, 'base64').toString('utf8'));
+        pkgDescription = pkg.description || '';
+        frameworks = Object.keys({ ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) }).slice(0, 12);
+      }
+    } catch {}
+  }
+
+  // Fetch diff stats for up to 10 evenly spread key commits (fast & well within 5,000 req/hr!)
+  const ordered = commits.slice().reverse();
+  const keyIndices = new Set([0, ordered.length - 1]);
+  const step = Math.max(1, Math.floor(ordered.length / 9));
+  for (let i = 0; i < ordered.length && keyIndices.size < Math.min(10, ordered.length); i += step) {
+    keyIndices.add(i);
+  }
+
+  const details = {};
+  await Promise.all(
+    Array.from(keyIndices).map(async (idx) => {
+      const sha = ordered[idx].sha;
+      try {
+        const r = await fetch(`https://api.github.com/repos/${owner}/${repo}/commits/${sha}`, { headers });
+        if (r.ok) {
+          const d = await r.json();
+          details[sha] = {
+            stats: d.stats || {},
+            files: (d.files || []).slice(0, 10).map((f) => ({
+              filename: f.filename,
+              additions: f.additions || 0,
+              deletions: f.deletions || 0,
+              status: f.status,
+            })),
+          };
+        }
+      } catch {}
+    })
+  );
+
+  return {
+    repoInfo: {
+      name: repoInfo.name,
+      full_name: repoInfo.full_name,
+      description: repoInfo.description,
+      language: repoInfo.language,
+      default_branch: repoInfo.default_branch,
+    },
+    readme,
+    pkgDescription,
+    frameworks,
+    commits,
+    details,
+  };
+}
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -67,6 +186,21 @@ export function startServer({ port = 4173, initialRepoPath = null } = {}) {
 
       if (req.method === 'GET' && pathname === '/api/demo') {
         return sendJson(res, 200, getDemoStory());
+      }
+
+      if (req.method === 'POST' && pathname === '/api/github') {
+        loadEnvFile();
+        const raw = await readBody(req);
+        const parsed = JSON.parse(raw || '{}');
+        if (!parsed.owner || !parsed.repo) {
+          return sendJson(res, 400, { error: 'Missing owner/repo' });
+        }
+        try {
+          const data = await fetchGitHubRepoDeep(parsed.owner, parsed.repo);
+          return sendJson(res, 200, data);
+        } catch (err) {
+          return sendJson(res, 400, { error: err.message });
+        }
       }
 
       if (req.method === 'POST' && pathname === '/api/analyze') {
@@ -134,7 +268,6 @@ export function startServer({ port = 4173, initialRepoPath = null } = {}) {
         return res.end(html);
       }
 
-      // Static files from public/
       const targetFile = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
       const fullPath = path.resolve(PUBLIC_DIR, targetFile);
       if (!fullPath.startsWith(PUBLIC_DIR) || !fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {

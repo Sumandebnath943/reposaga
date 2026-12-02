@@ -70,8 +70,9 @@ function runGit(repoPath, args) {
 
 function parseGitLog(repoPath) {
   const sep = '---REPOSAGA_COMMIT---';
+  const bodyEnd = '---REPOSAGA_BODY_END---';
   const fieldSep = '|||';
-  const format = `${sep}%n%H${fieldSep}%h${fieldSep}%an${fieldSep}%aI${fieldSep}%D${fieldSep}%s`;
+  const format = `${sep}%n%H${fieldSep}%h${fieldSep}%an${fieldSep}%aI${fieldSep}%D${fieldSep}%s%n%b${bodyEnd}`;
 
   const output = runGit(repoPath, [
     'log',
@@ -86,13 +87,26 @@ function parseGitLog(repoPath) {
   const commits = [];
 
   for (const block of rawCommits) {
-    const lines = block.split(/\r?\n/);
-    const header = lines[0];
+    const [headAndBody, statPart = ''] = block.split(bodyEnd);
+    const hbLines = (headAndBody || '').split(/\r?\n/);
+    const header = hbLines[0];
     if (!header) continue;
+    const rawBody = hbLines.slice(1).join('\n').trim();
     const [hash, shortHash, author, isoDate, refsRaw, ...subjectParts] = header.split(fieldSep);
     const subject = subjectParts.join(fieldSep).trim();
     const date = new Date(isoDate);
     const hour = isNaN(date.getTime()) ? 12 : date.getHours();
+
+    // Extract Co-Authored-By trailers from body
+    const coAuthors = [];
+    for (const m of rawBody.matchAll(/Co-Authored-By:\s*([^<\r\n]+)/gi)) {
+      coAuthors.push(m[1].trim());
+    }
+    const cleanBody = rawBody
+      .replace(/Co-Authored-By:[^\r\n]*/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 360);
 
     // Parse tags from refs
     const tags = [];
@@ -107,8 +121,8 @@ function parseGitLog(repoPath) {
     let added = 0;
     let deleted = 0;
 
-    for (let i = 1; i < lines.length; i++) {
-      const line = lines[i].trim();
+    for (const rawLine of statPart.split(/\r?\n/)) {
+      const line = rawLine.trim();
       if (!line) continue;
       const parts = line.split('\t');
       if (parts.length < 3) continue;
@@ -121,24 +135,26 @@ function parseGitLog(repoPath) {
       files.push({ path: filePath, added: addVal, deleted: delVal });
     }
 
-    const lowerSub = subject.toLowerCase();
-    const isFix = /\b(fix|bug|hotfix|patch|crash|broken|issue|error|oops|typo|wtf|urgent)\b/.test(lowerSub);
-    const isRevert = /\brevert\b/.test(lowerSub);
-    const isRefactor = /\b(refactor|rewrite|overhaul|restructure|migrate|cleanup|clean up|redesign|v2)\b/.test(lowerSub);
+    const lowerSub = `${subject} ${cleanBody}`.toLowerCase();
+    const isFix = /\b(fix|bug|hotfix|patch|crash|broken|issue|error|oops|typo|wtf|urgent|fail|500)\b/.test(lowerSub);
+    const isRevert = /\brevert\b/.test(subject.toLowerCase());
+    const isRefactor = /\b(refactor|rewrite|overhaul|restructure|migrate|cleanup|clean up|redesign|v2)\b/.test(subject.toLowerCase());
     const isMerge = /^merge\b/i.test(subject);
     const isLateNight = hour >= 0 && hour < 5;
-    const isRelease = tags.length > 0 || /\b(release|v\d+\.\d+|launch|ship|deploy)\b/.test(lowerSub);
+    const isRelease = tags.length > 0 || /\b(release|v\d+\.\d+|launch|ship|deploy)\b/.test(subject.toLowerCase());
 
     commits.push({
       hash,
       shortHash,
       author: author || 'Anonymous Dev',
+      coAuthors,
       isoDate,
       timestamp: date.getTime() || 0,
       dateLabel: isoDate.slice(0, 10),
       hour,
       tags,
       subject: subject || '(no commit message)',
+      body: cleanBody,
       files,
       added,
       deleted,
@@ -153,6 +169,30 @@ function parseGitLog(repoPath) {
   }
 
   return commits;
+}
+
+function readLocalRepoContext(gitRoot) {
+  let readme = '';
+  for (const name of ['README.md', 'readme.md', 'README.MD', 'README.txt']) {
+    const p = path.join(gitRoot, name);
+    if (fs.existsSync(p)) {
+      try {
+        readme = fs.readFileSync(p, 'utf8').slice(0, 2400);
+        break;
+      } catch {}
+    }
+  }
+  let pkgDescription = '';
+  let frameworks = [];
+  const pkgPath = path.join(gitRoot, 'package.json');
+  if (fs.existsSync(pkgPath)) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+      pkgDescription = pkg.description || '';
+      frameworks = Object.keys({ ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) }).slice(0, 12);
+    } catch {}
+  }
+  return { readme, pkgDescription, frameworks };
 }
 
 function getCurrentTrackedFiles(repoPath) {
@@ -291,7 +331,7 @@ function toRoman(n) {
   return map[n - 1] || String(n);
 }
 
-function selectChapterPanels(chapterCommits, chapterNumber, totalChapters, avgChurn, worldName, usedTemplates) {
+function selectChapterPanels(chapterCommits, chapterNumber, totalChapters, avgChurn, worldName, directorState, cast) {
   const panels = [];
   const usedHashes = new Set();
 
@@ -308,6 +348,7 @@ function selectChapterPanels(chapterCommits, chapterNumber, totalChapters, avgCh
       commit,
       {
         worldName,
+        cast,
         actNum: chapterNumber,
         totalActs: totalChapters,
         isFirstPanel,
@@ -315,7 +356,7 @@ function selectChapterPanels(chapterCommits, chapterNumber, totalChapters, avgCh
         topFiles,
         panelIndex: (chapterNumber - 1) * 4 + panels.length,
       },
-      usedTemplates
+      directorState
     );
 
     panels.push({
@@ -341,6 +382,7 @@ function selectChapterPanels(chapterCommits, chapterNumber, totalChapters, avgCh
       filesChanged: commit.files.length,
       featuredFiles: topFiles,
       rawMessage: commit.subject,
+      commitBody: commit.body || '',
     });
   };
 
@@ -600,13 +642,18 @@ export function analyzeRepository(inputPath) {
     .sort((a, b) => b.coChanges - a.coChanges || b.bondStrength - a.bondStrength)
     .slice(0, 4);
 
+  // Build deep context + iconic cast
+  const repoCtx = readLocalRepoContext(gitRoot);
+  const worldPitch = StoryCraft.extractReadmePitch(repoCtx.readme, repoCtx.pkgDescription);
+  const cast = StoryCraft.buildStoryCast(authors, commits, worldName);
+
   // Build chapters & comic panels
   const panelByCommit = new Map();
   const directorState = StoryCraft.createDirectorState();
   const chapters = rawChapters.map((ch, idx) => {
     const chNum = idx + 1;
     const actMeta = StoryCraft.craftActTitle(idx, rawChapters.length, ch.commits, worldName, directorState.usedActTitles);
-    const panels = selectChapterPanels(ch.commits, chNum, rawChapters.length, avgChurn, worldName, directorState);
+    const panels = selectChapterPanels(ch.commits, chNum, rawChapters.length, avgChurn, worldName, directorState, cast);
     for (const p of panels) {
       panelByCommit.set(p.commitHash, p.id);
     }
@@ -628,10 +675,8 @@ export function analyzeRepository(inputPath) {
 
   const totalPanels = chapters.reduce((s, ch) => s + ch.panels.length, 0);
   const { genre } = detectGenre(commits, totalAdded, totalDeleted);
-  const leadCreator = authors[0]?.name ? authors[0].name.split(/\s+/)[0] : 'the team';
-  const tagline = `How ${leadCreator} built ${worldName} through bold ideas, sudden plot twists, and sheer stubbornness.`;
+  const tagline = worldPitch || `How ${cast.builder.name} & ${cast.sidekick.name} built ${worldName} from scratch.`;
 
-  // Timeline points (downsample gently if > 160 commits)
   const timeline = commits.map((c, idx) => ({
     index: idx,
     hash: c.shortHash,
@@ -667,6 +712,12 @@ export function analyzeRepository(inputPath) {
       issueNumber: Math.max(1, chapters.length),
       generatedAt: new Date().toISOString(),
       isDemo: false,
+    },
+    cast,
+    context: {
+      worldPitch,
+      readme: repoCtx.readme,
+      frameworks: repoCtx.frameworks,
     },
     authors,
     characters,

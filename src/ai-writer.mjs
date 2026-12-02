@@ -176,20 +176,66 @@ export function repairAndParseJson(raw) {
   }
 }
 
-async function callChatCompletion(config, messages, maxTokens = 3200) {
-  const { url, headers, model } = resolveEndpoint(config);
+let cachedOpenRouterFree = { ts: 0, models: [] };
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+async function getLiveOpenRouterFreeModels() {
+  if (Date.now() - cachedOpenRouterFree.ts < 15 * 60 * 1000 && cachedOpenRouterFree.models.length > 0) {
+    return cachedOpenRouterFree.models;
+  }
+  try {
+    const res = await fetch('https://openrouter.ai/api/v1/models', { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const freeIds = (data.data || [])
+      .filter((m) => typeof m.id === 'string' && m.id.endsWith(':free') && !/toolcall|1\.7b|embed|vision-only|flint|nano-omni|lightning/i.test(m.id))
+      .map((m) => m.id);
+
+    // Empirically benchmarked ranking: fastest clean JSON writers first!
+    const rank = (id) => {
+      if (/ernie.*flash/i.test(id)) return 1;
+      if (/nemotron.*ultra/i.test(id)) return 2;
+      if (/nemotron.*super/i.test(id)) return 3;
+      if (/gemma.*31b|gemma.*26b|llama.*70b|qwen/i.test(id)) return 4;
+      return 5;
+    };
+    freeIds.sort((a, b) => rank(a) - rank(b));
+    cachedOpenRouterFree = { ts: Date.now(), models: freeIds };
+    return freeIds;
+  } catch {
+    return [];
+  }
+}
+
+async function callChatCompletion(config, messages, maxTokens = 6000) {
+  const { url, headers, model } = resolveEndpoint(config);
+  const isOpenRouter = (config.provider || 'openrouter') === 'openrouter';
+
+  let modelQueue = [model];
+  if (isOpenRouter) {
+    const liveFree = await getLiveOpenRouterFreeModels();
+    if (model === 'openrouter/free') {
+      // Try top live fast free models first, then openrouter/free router!
+      modelQueue = [...liveFree.slice(0, 5), 'openrouter/free'];
+    } else {
+      modelQueue = [model, ...liveFree.filter((m) => m !== model).slice(0, 3), 'openrouter/free'];
+    }
+    modelQueue = Array.from(new Set(modelQueue));
+  }
+
+  let lastErr = new Error('AI request failed');
+
+  for (let i = 0; i < modelQueue.length; i++) {
+    const activeModel = modelQueue[i];
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 65000);
+    const timeout = setTimeout(() => controller.abort(), 70000);
     try {
       const res = await fetch(url, {
         method: 'POST',
         headers,
         signal: controller.signal,
         body: JSON.stringify({
-          model,
-          temperature: 0.85,
+          model: activeModel,
+          temperature: 0.82,
           max_tokens: maxTokens,
           messages,
         }),
@@ -197,33 +243,41 @@ async function callChatCompletion(config, messages, maxTokens = 3200) {
 
       const rawText = await res.text();
       if (!res.ok) {
-        if ((res.status === 429 || res.status >= 500) && attempt === 0) {
-          await new Promise((r) => setTimeout(r, 1800));
-          continue;
-        }
-        let detail = rawText.slice(0, 260);
+        let detail = rawText.slice(0, 240);
         try {
           const parsedErr = JSON.parse(rawText);
           detail = parsedErr?.error?.message || parsedErr?.errors?.[0]?.message || detail;
         } catch {}
-        throw new Error(`AI provider error (${res.status}): ${detail}`);
+        lastErr = new Error(`AI provider error (${res.status}): ${detail}`);
+        if (i + 1 < modelQueue.length && (res.status === 400 || res.status === 404 || res.status === 429 || res.status >= 500)) {
+          await new Promise((r) => setTimeout(r, 600));
+          continue;
+        }
+        throw lastErr;
       }
 
       const data = JSON.parse(rawText);
-      const content = data?.choices?.[0]?.message?.content;
-      if (!content) throw new Error('AI provider returned an empty response.');
-      return { content, modelUsed: data?.model || model };
-    } catch (err) {
-      if (attempt === 0 && (err.name === 'AbortError' || /timeout|fetch failed/i.test(err.message))) {
-        continue;
+      const msg = data?.choices?.[0]?.message || {};
+      const content = String(msg.content || '').trim();
+      if (!content) {
+        lastErr = new Error(`Model ${data?.model || activeModel} returned empty content.`);
+        if (i + 1 < modelQueue.length) continue;
+        throw lastErr;
       }
-      if (err.name === 'AbortError') throw new Error('AI request timed out. Try again or pick a faster free model.');
-      if (err.cause?.code === 'ECONNREFUSED') throw new Error(`Cannot reach ${url}. If using Ollama, start "ollama serve".`);
+      return { content, modelUsed: data?.model || activeModel };
+    } catch (err) {
+      lastErr = err;
+      if (err.cause?.code === 'ECONNREFUSED') {
+        throw new Error(`Cannot reach ${url}. If using Ollama, start "ollama serve".`);
+      }
+      if (i + 1 < modelQueue.length) continue;
+      if (err.name === 'AbortError') throw new Error('AI request timed out. Try again or pick another free model.');
       throw err;
     } finally {
       clearTimeout(timeout);
     }
   }
+  throw lastErr;
 }
 
 export async function testAiConnection(config) {
@@ -233,74 +287,33 @@ export async function testAiConnection(config) {
       { role: 'system', content: 'Reply in 6 words or fewer like a dramatic comic-book narrator.' },
       { role: 'user', content: 'Confirm connection is live.' },
     ],
-    60
+    600
   );
   return { ok: true, modelUsed, reply: content.trim().slice(0, 140) };
 }
 
-function buildDirectorSystemPrompt(tone, isFirstBatch, isLastBatch) {
-  return `You are BOTH an acclaimed Comedy Graphic-Novel Writer (XKCD × Into the Spider-Verse × Arrested Development deadpan narrator) AND a Master Comic Art Director.
-Your mission: turn a real Git repository's history into an UNFORGETTABLE, laugh-out-loud, emotionally engaging graphic novel where every single panel feels visually alive, distinct, and fun even for someone who doesn't code.
+function buildDirectorSystemPrompt(tone, cast, isFirstBatch, isLastBatch) {
+  const bName = cast?.builder?.name || 'Builder';
+  const sName = cast?.sidekick?.name || 'Ducky';
+  const sRole = cast?.sidekick?.role || 'Sidekick';
+  const vName = cast?.villain?.name || 'Glitch';
 
-STYLE & TONE: ${tone}
-
-========================================================
-PART 1: STORYTELLING & ANTI-SLOP LAWS (STRICTLY ENFORCED)
-========================================================
-1. ZERO SLOP & ZERO GIT JARGON:
-   - FORBIDDEN phrases: "pushed to main", "refactored the codebase", "tectonic shift", "milestone", "enhanced functionality", "streamlined", "robust", "seamless", "leverages", "git commit", "deployed to production".
-   - NEVER copy-paste commit messages or raw filenames with extensions (".tsx", ".js", ".glb", ".md") into speech bubbles!
-2. HUMAN DRAMA & COMEDY:
-   - Translate every technical beat into relatable human storytelling: hubris before a crash, 2 AM caffeine delusion, feature-creep madness, panic when something breaks right before a demo, petty rivalry between two components, Marie Kondo deletion joy, accidental brilliance, and glorious triumph!
-   - Treat the repository as a LIVING WORLD (e.g. "Pixelville" is a real bustling city where traffic jams, shores shimmer, and vehicle headlights flicker!).
-   - Give recurring characters distinct personalities and let them BANTER, tease, panic, and high-five across panels.
-3. CONTINUITY & RUNNING JOKE:
-   - Connect every panel to the previous panel so it reads like ONE gripping comic book, NOT isolated commit recaps!
-   ${isFirstBatch ? '- Establish a hilarious RUNNING JOKE (e.g. an obsessed perfectionist, a suspicious coffee count, or a nervous sidekick) that can pay off later!' : '- Continue the Story So Far and weave in the established Running Joke!'}
-   ${isLastBatch ? '- PAY OFF the running joke and land a memorable, punchy comic finale!' : ''}
-4. LETTERING LENGTH LIMITS (CRITICAL — NEVER OVERFLOW BUBBLES!):
-   - "narratorBox": 4 to 9 words MAX (<= 44 chars). Sharp, punchy, sarcastic narrator caption. NEVER repeat phrasing!
-   - "dialogue": Array of 1 or 2 speech bubbles. Each "text" MUST be 4 to 12 words MAX — natural spoken comic banter! Use short character nicknames as "speaker" (e.g. "Sky", "Traffic", "Player", "Style").
-   - "sfx": 1-2 bold comic sound-effect words (e.g. "KRA-POW!", "SHING!", "SNAP!", "CTRL+Z!", "NYOOM!", "TA-DA!").
-   - "caption": 1 short, engaging plain-English story sentence (under 18 words, zero jargon).
-
-========================================================
-PART 2: VISUAL ART DIRECTOR CATALOG (VARIETY IS MANDATORY!)
-========================================================
-For EVERY panel, you MUST pick a visual "scene" object from these EXACT enums.
-CRITICAL RULE: NEVER use the same "setting", "mood", or "camera" on two consecutive panels! Match the setting visually to what the commit is actually about!
-
-- "setting" (16 illustrated worlds):
-  * "rooftop_sunrise"  — golden sunrise over urban rooftops & water towers (great for beginnings/openings)
-  * "midnight_desk"    — 3 AM developer room, glowing dual monitors & coffee (use MAX ONCE per 4 arcs!)
-  * "neon_cyber_alley" — rainy magenta/cyan cyberpunk street with neon signs (UI/styling/dark mode/glow-ups)
-  * "blueprint_lab"    — inventor workshop with blueprints, gears & hanging lamp (architecture/planning/design)
-  * "server_bunker"    — industrial server room with blinking racks & catwalks (backend/APIs/chat/auth/sync)
-  * "storm_cliff"      — dramatic cliffside with storm clouds & lightning (rewrites/big crises/drama)
-  * "cosmic_space"     — starry space nebula with ringed planet & asteroids (cameras/god-view/dimensions/portals)
-  * "pixel_arcade"     — retro synthwave pixel game world with floating ? blocks (game logic/NPCs/shifts/gameplay)
-  * "harbor_ocean"     — coastal lighthouse, ocean waves & wooden pier (shores/water/reflections/navigation)
-  * "forest_trail"     — sunbeams through stylized comic pine forest (trees/streets/nature/exploration)
-  * "volcano_forge"    — molten lava forge & rising sparks (performance/engine/heavy building/forging)
-  * "city_highway"     — sweeping highway with glowing headlight cones (traffic/vehicles/headlights/speed)
-  * "launch_pad"       — rocket launch tower, spotlights & confetti (releases/big launches/finales)
-  * "time_vortex"      — spinning clockwork rewind portal (reverts/undos/time travel)
-  * "shattered_void"   — crimson disintegration void with flying debris (deletions/cleanups/retiring legacy)
-  * "command_bridge"   — starship bridge with panoramic viewport & holo console (control panels/HUD/dashboards)
-
-- "mood" (10 lighting palettes):
-  "golden_hour", "midnight_neon", "crimson_alert", "electric_violet", "mint_fresh", "sunset_coral", "noir_ink", "acid_cyber", "ocean_breeze", "amber_workshop"
-
-- "camera" (7 framings — mix closeups, splits & tilts!):
-  "wide", "closeup", "split_vs", "dutch_tilt", "low_angle", "two_shot", "action_leap"
-
-- "pose" & "pose2" (10 character poses):
-  "heroic", "battle", "pointing", "running", "thinking", "victory", "shocked", "desk", "facepalm", "ghost"
-
-- "prop" (10 focal props/creatures):
-  "none", "bug_kaiju", "rocket", "car_headlights", "blueprint_holo", "giant_clock", "paint_splatter", "trophy_crown", "server_fire", "glitch_portal"
-
-OUTPUT STRICTLY VALID JSON ONLY (no prose outside JSON).`;
+  return `You are a witty graphic-novel writer (Calvin & Hobbes x XKCD x Spider-Verse) & visual director. Tone: ${tone}.
+CAST LOCK — ONLY use these speakers: "${bName}" (Builder), "${sName}" (${sRole}), "${vName}" (Bug Gremlin, ONLY for bugs/crashes). NEVER use filenames as speakers!
+STORY RULES:
+- Use the REAL project README & commit details so every panel references actual concrete incidents from this project!
+- Every 2-line dialogue MUST be a direct Call-and-Response (Line 2 answers Line 1 with a punchline or twist!).
+- ZERO git jargon ("pushed to main", "refactored", "milestone", "tectonic shift") and ZERO file extensions in dialogue!
+${isFirstBatch ? `- Introduce "${bName}"'s real dream from the README and invent ONE fun runningJoke for the comic.` : '- Continue storySoFar and weave in runningJoke!'}
+${isLastBatch ? '- Pay off runningJoke with a funny, memorable comic finale!' : ''}
+- Limits: narratorBox <= 42 chars, each dialogue <= 12 words, caption <= 18 words.
+VISUAL DIRECTOR (NEVER repeat setting/mood/camera back-to-back!):
+- setting: rooftop_sunrise|midnight_desk|neon_cyber_alley|blueprint_lab|server_bunker|storm_cliff|cosmic_space|pixel_arcade|harbor_ocean|forest_trail|volcano_forge|city_highway|launch_pad|time_vortex|shattered_void|command_bridge
+- mood: golden_hour|midnight_neon|crimson_alert|electric_violet|mint_fresh|sunset_coral|noir_ink|acid_cyber|ocean_breeze|amber_workshop
+- camera: wide|closeup|split_vs|dutch_tilt|low_angle|two_shot|action_leap
+- pose/pose2: heroic|battle|pointing|running|thinking|victory|shocked|desk|facepalm|ghost
+- prop: none|bug_kaiju|rocket|car_headlights|blueprint_holo|giant_clock|paint_splatter|trophy_crown|server_fire|glitch_portal
+Output ONLY valid JSON.`;
 }
 
 export async function scriptComicWithAi(story, config) {
@@ -315,103 +328,27 @@ export async function scriptComicWithAi(story, config) {
     commitsByChapter.get(chNum).push(`${t.date}: ${t.subject}`);
   }
 
-  // Chunk arcs into reliable batches of 3 arcs per AI call (prevents output truncation on free models!)
-  const BATCH_SIZE = 3;
+  // 2-Wave Parallel Pipeline for blazing-fast, reliable 10-Arc AI Direction (~25-35s total!):
+  // Wave 1: Arcs 1-3 (establishes Issue Title, Running Joke, Story So Far)
+  // Wave 2: Remaining arcs split into compact 2-3 arc chunks run in parallel with full Wave 1 continuity!
   const totalChapters = enhanced.chapters.length;
   let storySoFar = '';
   let runningJoke = '';
   let lastModelUsed = config.model || 'openrouter/free';
 
-  for (let startIdx = 0; startIdx < totalChapters; startIdx += BATCH_SIZE) {
-    const batchChapters = enhanced.chapters.slice(startIdx, startIdx + BATCH_SIZE);
-    const isFirstBatch = startIdx === 0;
-    const isLastBatch = startIdx + BATCH_SIZE >= totalChapters;
+  const cast = enhanced.cast || {
+    builder: { name: (story.authors?.[0]?.name || 'Builder').split(/\s+/)[0], role: 'The Builder' },
+    sidekick: { name: 'Ducky', role: 'Rubber Duck Critic' },
+    villain: { name: 'Glitch', role: 'The Bug Gremlin' },
+  };
 
-    const batchDigest = {
-      repoName: story.meta.repoName,
-      totalCommitsInFullRepo: story.meta.totalCommits,
-      repoTagline: story.meta.tagline,
-      authors: story.authors.slice(0, 5).map((a) => `${a.name} (${a.commits} commits)`),
-      mainCast: story.characters.slice(0, 8).map((c) => ({
-        path: c.path,
-        name: c.basename,
-        role: c.archetype,
-        deleted: c.isDeleted,
-      })),
-      ...(storySoFar ? { storySoFar, runningJoke } : {}),
-      arcsToScript: batchChapters.map((ch) => ({
-        id: ch.id,
-        arcNumber: ch.number,
-        totalArcs: totalChapters,
-        dates: `${ch.dateStart} to ${ch.dateEnd}`,
-        allCommitsInThisArc: (commitsByChapter.get(ch.number) || []).slice(0, 28),
-        panels: ch.panels.map((p) => ({
-          id: p.id,
-          date: p.date,
-          hour: p.hour,
-          author: p.author,
-          commitMessage: p.rawMessage,
-          added: p.added,
-          deleted: p.deleted,
-          files: (p.featuredFiles || []).map((fp) => fp.split(/[\\/]/).pop()),
-        })),
-      })),
-    };
-
-    const schemaHint = isFirstBatch
-      ? `{
-  "issueTitle": "Catchy Comic Title",
-  "genre": "2-3 WORD FUN GENRE",
-  "tagline": "One fun plain-English cover blurb",
-  "runningJoke": "1 sentence describing the recurring comedy gag for this whole comic",
-  "storySoFar": "2-sentence summary of what happened in these arcs for continuity",
-  "chapters": [{ "id": "chapter-1", "title": "ARC I: ...", "subtitle": "..." }],
-  "panels": [{
-    "id": "panel-1-1",
-    "narratorBox": "CRISP <= 44 CHAR CAPTION",
-    "headline": "Short Title",
-    "sfx": "SPARK!",
-    "dialogue": [{ "speaker": "ShortName", "text": "Funny <= 12 word comic line!" }],
-    "caption": "1 fun plain-English story sentence.",
-    "scene": { "setting": "rooftop_sunrise", "mood": "golden_hour", "camera": "wide", "pose": "pointing", "pose2": "heroic", "prop": "none" }
-  }],
-  "characterBios": { "src/file.ts": "Witty 1-sentence bio" }
-}`
-      : `{
-  "storySoFar": "Updated 2-sentence summary of the story through these arcs",
-  "chapters": [{ "id": "chapter-4", "title": "ARC IV: ...", "subtitle": "..." }],
-  "panels": [{
-    "id": "panel-4-1",
-    "narratorBox": "CRISP <= 44 CHAR CAPTION",
-    "headline": "Short Title",
-    "sfx": "KRA-POW!",
-    "dialogue": [{ "speaker": "ShortName", "text": "Funny <= 12 word comic line!" }],
-    "caption": "1 fun plain-English story sentence.",
-    "scene": { "setting": "city_highway", "mood": "sunset_coral", "camera": "action_leap", "pose": "running", "pose2": "shocked", "prop": "car_headlights" }
-  }]
-}`;
-
-    const sysPrompt = buildDirectorSystemPrompt(tone, isFirstBatch, isLastBatch);
-    const userPrompt = `Script & visually direct Arcs ${startIdx + 1}–${Math.min(totalChapters, startIdx + BATCH_SIZE)} of ${totalChapters}.
-Return ONLY valid JSON matching:\n${schemaHint}\n\nRepository Context:\n${JSON.stringify(batchDigest)}`;
-
-    const { content, modelUsed } = await callChatCompletion(
-      config,
-      [
-        { role: 'system', content: sysPrompt },
-        { role: 'user', content: userPrompt },
-      ],
-      3400
-    );
-    lastModelUsed = modelUsed;
-
-    const script = repairAndParseJson(content);
-
+  function applyBatchResult(script, batchChapters, isFirstBatch) {
     if (isFirstBatch) {
       if (script.issueTitle) enhanced.meta.issueTitle = String(script.issueTitle).slice(0, 90);
       if (script.genre) enhanced.meta.genre = String(script.genre).toUpperCase().slice(0, 36);
       if (script.tagline) enhanced.meta.tagline = String(script.tagline).slice(0, 220);
       if (script.runningJoke) runningJoke = String(script.runningJoke).slice(0, 200);
+      if (script.storySoFar) storySoFar = String(script.storySoFar).slice(0, 360);
       if (script.characterBios && typeof script.characterBios === 'object') {
         for (const c of enhanced.characters) {
           const b = script.characterBios[c.path] || script.characterBios[c.basename];
@@ -419,7 +356,6 @@ Return ONLY valid JSON matching:\n${schemaHint}\n\nRepository Context:\n${JSON.s
         }
       }
     }
-    if (script.storySoFar) storySoFar = String(script.storySoFar).slice(0, 360);
 
     const chMap = new Map((script.chapters || []).map((c) => [c.id, c]));
     const pnlMap = new Map((script.panels || []).map((p) => [p.id, p]));
@@ -441,7 +377,7 @@ Return ONLY valid JSON matching:\n${schemaHint}\n\nRepository Context:\n${JSON.s
           p.dialogue = aiP.dialogue
             .slice(0, 2)
             .map((d) => ({
-              speaker: String(d.speaker || 'Hero').split(/[\\/]/).pop().replace(/\.[a-z0-9]{1,5}$/i, '').slice(0, 20),
+              speaker: String(d.speaker || cast.builder.name).split(/[\\/]/).pop().replace(/\.[a-z0-9]{1,5}$/i, '').slice(0, 20),
               text: String(d.text || '').slice(0, 95),
             }))
             .filter((d) => d.text);
@@ -458,6 +394,82 @@ Return ONLY valid JSON matching:\n${schemaHint}\n\nRepository Context:\n${JSON.s
           };
         }
       }
+    }
+  }
+
+  async function runArcBatch(batchChapters, startIdx, isFirstBatch, isLastBatch) {
+    const batchDigest = {
+      repoName: story.meta.repoName,
+      whatThisProjectActuallyIs: story.context?.worldPitch || story.meta.tagline,
+      ...(isFirstBatch && story.context?.readme ? { readmeExcerpt: story.context.readme.slice(0, 1100) } : {}),
+      cast: {
+        builder: cast.builder.name,
+        sidekick: `${cast.sidekick.name} (${cast.sidekick.role})`,
+        villain: `${cast.villain.name} (only when bugs/crashes occur)`,
+      },
+      ...(storySoFar ? { storySoFar, runningJoke } : {}),
+      arcsToScript: batchChapters.map((ch) => ({
+        id: ch.id,
+        arcNumber: ch.number,
+        totalArcs: totalChapters,
+        dates: `${ch.dateStart} to ${ch.dateEnd}`,
+        commitsInArc: (commitsByChapter.get(ch.number) || []).slice(0, 12),
+        panels: ch.panels.map((p) => ({
+          id: p.id,
+          date: p.date,
+          hour: p.hour,
+          author: p.author,
+          commitTitle: p.rawMessage,
+          ...(p.commitBody ? { commitDetails: p.commitBody.slice(0, 220) } : {}),
+        })),
+      })),
+    };
+
+    const schemaHint = isFirstBatch
+      ? `{"issueTitle":"","genre":"","tagline":"","runningJoke":"","storySoFar":"","chapters":[{"id":"chapter-1","title":"ARC I: ...","subtitle":"..."}],"panels":[{"id":"panel-1-1","narratorBox":"<=44 chars","headline":"","sfx":"SPARK!","dialogue":[{"speaker":"${cast.builder.name}","text":"<=12 words"},{"speaker":"${cast.sidekick.name}","text":"<=12 words"}],"caption":"<=18 words","scene":{"setting":"rooftop_sunrise","mood":"golden_hour","camera":"wide","pose":"pointing","pose2":"heroic","prop":"none"}}]}`
+      : `{"chapters":[{"id":"${batchChapters[0].id}","title":"ARC ...","subtitle":"..."}],"panels":[{"id":"${batchChapters[0].panels[0]?.id || 'panel'}","narratorBox":"<=44 chars","headline":"","sfx":"KRA-POW!","dialogue":[{"speaker":"${cast.builder.name}","text":"<=12 words"},{"speaker":"${cast.sidekick.name}","text":"<=12 words"}],"caption":"<=18 words","scene":{"setting":"city_highway","mood":"sunset_coral","camera":"action_leap","pose":"running","pose2":"shocked","prop":"none"}}]}`;
+
+    const sysPrompt = buildDirectorSystemPrompt(tone, cast, isFirstBatch, isLastBatch);
+    const userPrompt = `Script & visually direct Arcs ${startIdx + 1}–${startIdx + batchChapters.length} of ${totalChapters}.
+Use ONLY "${cast.builder.name}", "${cast.sidekick.name}", or "${cast.villain.name}" as dialogue speakers!
+Return ONLY valid JSON matching:\n${schemaHint}\n\nRepository Context:\n${JSON.stringify(batchDigest)}`;
+
+    const { content, modelUsed } = await callChatCompletion(
+      config,
+      [
+        { role: 'system', content: sysPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+      2800
+    );
+    lastModelUsed = modelUsed;
+    const script = repairAndParseJson(content);
+    applyBatchResult(script, batchChapters, isFirstBatch);
+  }
+
+  // Wave 1: Arcs 1–2 (compact 4-5 panel batch -> finishes in ~5-12s!)
+  const wave1 = enhanced.chapters.slice(0, Math.min(2, totalChapters));
+  await runArcBatch(wave1, 0, true, wave1.length >= totalChapters);
+
+  // Wave 2: Remaining arcs in compact 2-arc batches, max 2 concurrent (avoids 429 bursts!)
+  if (totalChapters > 2) {
+    const batches = [];
+    for (let idx = 2; idx < totalChapters; idx += 2) {
+      const slice = enhanced.chapters.slice(idx, Math.min(totalChapters, idx + 2));
+      const isLast = idx + slice.length >= totalChapters;
+      batches.push({ slice, idx, isLast });
+    }
+    for (let i = 0; i < batches.length; i += 2) {
+      const pair = batches.slice(i, i + 2);
+      await Promise.all(
+        pair.map((b, offset) =>
+          new Promise((r) => setTimeout(r, offset * 500)).then(() =>
+            runArcBatch(b.slice, b.idx, false, b.isLast).catch((err) => {
+              console.warn(`[RepoSaga AI] Arc ${b.idx + 1} fell back to StoryCraft:`, err.message);
+            })
+          )
+        )
+      );
     }
   }
 
