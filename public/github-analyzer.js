@@ -221,6 +221,8 @@
       .slice(0, 6)
       .map((a, idx) => ({ ...a, title: idx === 0 ? 'Lead Author' : a.fixCommits >= 2 ? 'Bug Hunter' : 'Contributor' }));
 
+    const worldName = global.StoryCraft ? global.StoryCraft.humanizeRepoWorld(ref.repo) : ref.repo;
+
     const characters = Array.from(fileMap.values())
       .sort((a, b) => (b.commits * 35 + Math.sqrt(b.added + b.deleted)) - (a.commits * 35 + Math.sqrt(a.added + a.deleted)))
       .slice(0, 10)
@@ -228,12 +230,12 @@
         const arch = classifyArchetype(f.path);
         const fixRatio = f.fixCommits / Math.max(1, f.commits);
         const traits = [];
-        if (idx === 0) traits.push('PROTAGONIST');
-        if (f.isDeleted) traits.push('FALLEN HERO');
+        if (idx === 0) traits.push('STAR');
+        if (f.isDeleted) traits.push('FALLEN LEGEND');
         if (fixRatio >= 0.3 && f.fixCommits >= 1) traits.push('BATTLE-SCARRED');
         if (f.lateNightCommits >= 1) traits.push('NIGHT OWL');
-        if (traits.length === 0) traits.push('KEY ALLY');
-        return {
+        if (traits.length === 0) traits.push('SCENE STEALER');
+        const charObj = {
           ...f,
           archetype: arch.role,
           archetypeIcon: arch.icon,
@@ -241,9 +243,12 @@
           isProtagonist: idx === 0,
           fixRatio,
           traits,
-          bio: `Featured in ${f.commits} key commit${f.commits === 1 ? '' : 's'} (+${f.added.toLocaleString()} / -${f.deleted.toLocaleString()}).`,
           seed: hashString(f.path),
         };
+        charObj.bio = global.StoryCraft
+          ? global.StoryCraft.craftCharacterBio(charObj, worldName)
+          : `Starring hero across ${f.commits} big scenes.`;
+        return charObj;
       });
 
     const duos = Array.from(pairMap.entries())
@@ -267,6 +272,9 @@
       .slice(0, 3);
 
     const panelByCommit = new Map();
+    const usedTemplates = new Set();
+    let globalPanelIdx = 0;
+
     const chapters = rawChapters.map((chCommits, chIdx) => {
       const chNum = chIdx + 1;
       const detailed = chCommits.filter((c) => c.files.length > 0);
@@ -277,22 +285,23 @@
       }
 
       const panels = picked.map((c, pIdx) => {
-        let type = 'CHAPTER_CLIMAX';
-        let sfx = 'WHOOSH!';
-        let badge = 'KEY BEAT';
-        if (chNum === 1 && pIdx === 0) { type = 'GENESIS'; sfx = 'KRA-ZAP!'; badge = 'OPENING BEAT'; }
-        else if (c.isRevert) { type = 'REVERT_TWIST'; sfx = 'CTRL+Z!'; badge = 'PLOT TWIST'; }
-        else if (c.deleted > Math.max(40, c.added * 1.6)) { type = 'MASS_PURGE'; sfx = 'SNAP!'; badge = 'MASS PRUNE'; }
-        else if (c.isFix) { type = 'BOSS_FIGHT'; sfx = 'KRA-POW!'; badge = 'BUG BATTLE'; }
-        else if (c.isLateNight) { type = 'MIDNIGHT_OIL'; sfx = `${String(c.hour).padStart(2, '0')}:XX AM!`; badge = 'AFTER HOURS'; }
-        else if (c.isRefactor || c.churn > 300) { type = 'REFACTOR_STORM'; sfx = 'KA-BOOM!'; badge = 'REFACTOR'; }
-        else if (c.isRelease || (chNum === rawChapters.length && pIdx === picked.length - 1)) { type = 'MILESTONE_RELEASE'; sfx = 'SHIP IT!'; badge = 'LATEST DROP'; }
-
         const topFiles = c.files.slice(0, 3).map((f) => f.path);
-        const speaker1 = basename(topFiles[0] || repoInfo.name);
-        const speaker2 = topFiles[1] ? basename(topFiles[1]) : null;
-        const dialogue = [{ speaker: speaker1, text: truncate(c.subject, 72) }];
-        if (speaker2) dialogue.push({ speaker: speaker2, text: `Holding steady! +${c.added} / -${c.deleted} lines.` });
+        const isFirstPanel = chNum === 1 && pIdx === 0;
+        const isFinalPanel = chNum === rawChapters.length && pIdx === picked.length - 1;
+
+        const crafted = global.StoryCraft.craftPanelStory(
+          c,
+          {
+            worldName,
+            actNum: chNum,
+            totalActs: rawChapters.length,
+            isFirstPanel,
+            isFinalPanel,
+            topFiles,
+            panelIndex: globalPanelIdx++,
+          },
+          usedTemplates
+        );
 
         const pid = `panel-${chNum}-${pIdx + 1}`;
         panelByCommit.set(c.shortHash, pid);
@@ -300,15 +309,15 @@
         return {
           id: pid,
           chapterNumber: chNum,
-          type,
+          type: crafted.sceneType,
           layout: picked.length === 1 || (picked.length === 3 && pIdx === 0) ? 'wide' : 'normal',
-          sfx,
-          badge,
-          narratorBox: `${c.dateLabel} — ${c.author.toUpperCase()} PUSHES TO ${(repoInfo.default_branch || 'MAIN').toUpperCase()}...`,
-          headline: truncate(c.subject, 60),
-          caption: `${c.author} shipped "${truncate(c.subject, 86)}" (+${c.added} / -${c.deleted}).`,
-          speechBubble: truncate(c.subject, 76),
-          dialogue,
+          sfx: crafted.sfx,
+          badge: crafted.badge,
+          narratorBox: crafted.narratorBox,
+          headline: crafted.headline,
+          caption: crafted.caption,
+          speechBubble: crafted.speechBubble,
+          dialogue: crafted.dialogue,
           speakerFile: topFiles[0] || null,
           commitHash: c.shortHash,
           author: c.author,
@@ -322,12 +331,12 @@
         };
       });
 
-      const titles = ['ACT I: OPENING MOVES', 'ACT II: RISING TENSION', 'ACT III: THE LATEST FRONTIER'];
+      const actMeta = global.StoryCraft.craftActTitle(chIdx, rawChapters.length, chCommits, worldName);
       return {
         id: `chapter-${chNum}`,
         number: chNum,
-        title: titles[chIdx] || `ACT ${toRoman(chNum)}`,
-        subtitle: `${chCommits.length} commits from ${chCommits[0].dateLabel} to ${chCommits[chCommits.length - 1].dateLabel}`,
+        title: actMeta.title,
+        subtitle: actMeta.subtitle,
         dateStart: chCommits[0].dateLabel,
         dateEnd: chCommits[chCommits.length - 1].dateLabel,
         commitCount: chCommits.length,
@@ -337,10 +346,11 @@
       };
     });
 
+    const leadCreator = authors[0]?.name ? authors[0].name.split(/\s+/)[0] : 'the crew';
     return {
       meta: {
         repoName: `${ref.owner}/${ref.repo}`,
-        issueTitle: ref.repo.toUpperCase(),
+        issueTitle: `THE ${worldName.toUpperCase()} CHRONICLES`,
         repoPath: `https://github.com/${ref.owner}/${ref.repo}`,
         totalCommits: commits.length,
         totalAuthors: authorMap.size,
@@ -350,8 +360,10 @@
         totalDeleted,
         dateStart: commits[0].dateLabel,
         dateEnd: commits[commits.length - 1].dateLabel,
-        genre: (repoInfo.language ? `${repoInfo.language.toUpperCase()} CHRONICLE` : 'OPEN-SOURCE SAGA'),
-        tagline: repoInfo.description || `Recent ${commits.length}-commit graphic chronicle of ${ref.owner}/${ref.repo}.`,
+        genre: 'COMIC CHRONICLE',
+        tagline: repoInfo.description
+          ? `${repoInfo.description} — as survived by ${leadCreator} across ${commits.length} dramatic scenes.`
+          : `How ${leadCreator} built ${worldName} through ambition, sudden plot twists, and sheer stubbornness.`,
         issueNumber: 1,
         generatedAt: new Date().toISOString(),
         isDemo: false,
@@ -430,12 +442,19 @@
         })),
       })),
     };
-    const prompt = `Return ONLY valid JSON rewriting this git repo into a punchy comic script (tone: ${config.tone || 'indie graphic novel'}):
-Schema: {"issueTitle":"","genre":"","tagline":"","chapters":[{"id":"","title":"","subtitle":""}],"panels":[{"id":"","narratorBox":"","headline":"","sfx":"","dialogue":[{"speaker":"","text":""}],"caption":""}],"characterBios":{"path":""}}
+    const prompt = `You are a comedy graphic-novel writer (XKCD x Spider-Verse x Arrested Development narrator).
+Rewrite this repo into a genuinely FUNNY, human 3-act comic story (tone: ${config.tone || 'witty indie graphic novel'}).
+STRICT ANTI-SLOP RULES:
+- NEVER write "pushed to main", "refactored the codebase", "tectonic shift", "milestone", "enhanced functionality", "git commit", or file extensions (.tsx/.js/.py) in dialogue!
+- NEVER copy-paste raw commit messages into speech bubbles! Turn them into funny human banter, hubris, 2 AM delusion, panic, and relief!
+- Give the story ONE continuous plot with a running joke that pays off on the final panel!
+- Keep narratorBox <= 12 words (punchy & varied, never repeat templates!), and each speech bubble <= 13 words!
+Return ONLY valid JSON:
+{"issueTitle":"","genre":"","tagline":"","chapters":[{"id":"","title":"","subtitle":""}],"panels":[{"id":"","narratorBox":"","headline":"","sfx":"","dialogue":[{"speaker":"","text":""}],"caption":""}],"characterBios":{"path":""}}
 Repo digest:\n${JSON.stringify(digest)}`;
 
     const { content, modelUsed } = await callBrowserAi(config, [
-      { role: 'system', content: 'You are a sharp comic book writer. Output strictly valid JSON only.' },
+      { role: 'system', content: 'You are a brilliant comedy comic-book writer. Zero corporate or git-log slop. Output strictly valid JSON only.' },
       { role: 'user', content: prompt },
     ]);
 

@@ -1,0 +1,501 @@
+// RepoSaga StoryCraft v2 — Crisp, Punchy, Zero-Truncation Comedy Narrative Engine
+// Works in both Browser (window.StoryCraft) and Node ESM!
+
+(function (global) {
+  function hashStr(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function humanizeToken(raw) {
+    return String(raw || '')
+      .replace(/[-_]+/g, ' ')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 18);
+  }
+
+  function cleanNick(filePath, fallback = 'Hero') {
+    if (!filePath) return fallback;
+    const base = String(filePath).split(/[\\/]/).pop() || fallback;
+    const noExt = base.replace(/\.[a-z0-9]{1,6}$/i, '');
+    if (!noExt || /^(index|page|main|app|readme|handoff)$/i.test(noExt)) {
+      const parts = String(filePath).split(/[\\/]/).filter(Boolean);
+      const parent = parts.length >= 2 ? parts[parts.length - 2] : noExt;
+      return humanizeToken(parent || fallback);
+    }
+    return humanizeToken(noExt);
+  }
+
+  // Prefer actual code/feature files over docs/assets when picking who speaks in a panel
+  function pickBestSpeakers(filePaths, fallbackWorld) {
+    if (!Array.isArray(filePaths) || filePaths.length === 0) return [fallbackWorld, null];
+    const isBoring = (p) => /(readme|handoff|changelog|license|package-lock|yarn\.lock|\.md$|\.txt$|\.glb$|\.png$|\.jpg$|\.svg$|\.ico$)/i.test(p);
+    const ranked = [...filePaths].sort((a, b) => (isBoring(a) ? 1 : 0) - (isBoring(b) ? 1 : 0));
+    const s1 = cleanNick(ranked[0], fallbackWorld);
+    const s2 = ranked[1] ? cleanNick(ranked[1], null) : null;
+    return [s1, s2 && s2 !== s1 ? s2 : null];
+  }
+
+  function humanizeRepoWorld(repoName) {
+    const bare = String(repoName || 'The Project').split('/').pop();
+    return bare
+      .replace(/[-_]+/g, ' ')
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/\b\w/g, (m) => m.toUpperCase())
+      .trim();
+  }
+
+  function shortWorld(worldName) {
+    const words = String(worldName || 'The Project').trim().split(/\s+/);
+    if (worldName.length <= 16) return worldName;
+    return words[0];
+  }
+
+  function firstName(author) {
+    const clean = String(author || 'The Creator').trim();
+    return clean.split(/\s+/)[0] || 'The Creator';
+  }
+
+  // Extract a crisp, natural, <= 28-char topic phrase (never cuts mid-word!)
+  function extractTopic(rawSubject) {
+    let s = String(rawSubject || '').split('\n')[0].trim();
+    s = s.replace(/^merge pull request #\d+ from [^\s]+/i, 'a wild side-quest');
+    s = s.replace(/^merge branch ['"]?([^'"]+)['"]?.*$/i, 'the $1 branch');
+    s = s.replace(/^revert\s+["']?(.+?)["']?$/i, '$1');
+    s = s.replace(/^(feat|fix|chore|refactor|style|docs|perf|test|build|ci|wip)(\([^)]*\))?:\s*/i, '');
+    // Strip "Milestone 7:" or "9n " prefix noise
+    s = s.replace(/^milestone\s+\d+\s*[:—-]\s*/i, '');
+    s = s.replace(/^(add|added|implement|implemented|create|created|update|updated|fix|fixed|remove|removed|delete|deleted|make|made)\s+/i, '');
+    // Take first clean clause before comma / paren / dash if long
+    const clause = s.split(/[,(;—]|\s-\s/)[0].trim();
+    if (clause.length >= 6) s = clause;
+    s = s.replace(/[`*_#]/g, '').replace(/\s+/g, ' ').trim();
+    if (!s || s.length < 3 || /^initial commit$/i.test(s)) return 'the grand plan';
+    if (s.length <= 30) return s;
+    const cut = s.slice(0, 30).replace(/\s+\S*$/, '').trim();
+    return cut.length >= 6 ? cut : s.slice(0, 28);
+  }
+
+  function formatClock(commit) {
+    const hh = String(commit.hour ?? 2).padStart(2, '0');
+    let mm = '14';
+    if (commit.isoDate) {
+      const m = String(commit.isoDate).match(/T\d{2}:(\d{2})/);
+      if (m) mm = m[1];
+    }
+    return `${hh}:${mm} AM`;
+  }
+
+  function pickUnique(pool, usedSet, seed) {
+    for (let i = 0; i < pool.length; i++) {
+      const idx = (seed + i) % pool.length;
+      const item = pool[idx];
+      const key = item.id || item.narrator;
+      if (!usedSet.has(key)) {
+        usedSet.add(key);
+        return item;
+      }
+    }
+    return pool[seed % pool.length];
+  }
+
+  function classifyBeat(c, ctx) {
+    const lower = String(c.subject || '').toLowerCase();
+    const churn = (c.added || 0) + (c.deleted || 0);
+
+    if (ctx.isFirstPanel) return 'GENESIS_DREAM';
+    if (ctx.isFinalPanel && (c.isRelease || ctx.actNum === ctx.totalActs)) return 'FINALE_LAUNCH';
+    if (c.isRevert || /\brevert\b|\bundo\b|\brollback\b/.test(lower)) return 'EMERGENCY_REWIND';
+    if ((c.deleted || 0) >= Math.max(80, (c.added || 0) * 1.6)) return 'THANOS_DELETE';
+    if (c.isLateNight) return 'LATE_NIGHT_DELUSION';
+    if (c.isFix && churn <= 30) return 'TINY_PANIC_FIX';
+    if (c.isFix) return 'BOSS_BUG';
+    if (/\b(css|style|ui|theme|color|layout|pixel|anim|sprite|visual|design|font|dark|glow|look|shadow|glass|water|tree|street|polish)\b/.test(lower)) return 'GLOW_UP';
+    if (c.isRefactor || ((c.added || 0) > 400 && (c.deleted || 0) > 250)) return 'REWRITE_MADNESS';
+    if ((c.added || 0) >= 600) return 'MEGA_DROP';
+    if (/\b(test|spec|check|lint|type)\b/.test(lower)) return 'SAFETY_NET';
+    return 'ADVENTURE_BEAT';
+  }
+
+  const BEAT_TO_SCENE = {
+    GENESIS_DREAM: 'GENESIS',
+    MEGA_DROP: 'CHAPTER_CLIMAX',
+    GLOW_UP: 'CHAPTER_CLIMAX',
+    LATE_NIGHT_DELUSION: 'MIDNIGHT_OIL',
+    BOSS_BUG: 'BOSS_FIGHT',
+    TINY_PANIC_FIX: 'BOSS_FIGHT',
+    REWRITE_MADNESS: 'REFACTOR_STORM',
+    THANOS_DELETE: 'MASS_PURGE',
+    EMERGENCY_REWIND: 'REVERT_TWIST',
+    SAFETY_NET: 'BOSS_FIGHT',
+    FINALE_LAUNCH: 'MILESTONE_RELEASE',
+    ADVENTURE_BEAT: 'CHAPTER_CLIMAX',
+  };
+
+  function craftPanelStory(commit, ctx, usedTemplates) {
+    const beat = classifyBeat(commit, ctx);
+    const sceneType = BEAT_TO_SCENE[beat] || 'CHAPTER_CLIMAX';
+    const topic = extractTopic(commit.subject);
+    const creator = firstName(commit.author);
+    const world = shortWorld(ctx.worldName);
+    const [h1, h2] = pickBestSpeakers(ctx.topFiles, world);
+    const seed = hashStr((commit.shortHash || '') + topic + ctx.panelIndex);
+    const clock = formatClock(commit);
+
+    // Every narrator box is <= 44 chars so it NEVER truncates with "..."!
+    // Every dialogue line is punchy and completes its full joke!
+    const templates = {
+      GENESIS_DREAM: [
+        {
+          id: 'gen1',
+          narrator: `DAY ONE. ZERO CODE. HIGH AMBITION.`,
+          sfx: 'SPARK!',
+          badge: 'ORIGIN',
+          headline: `Welcome to ${world}`,
+          line1: `We're building "${topic}"! How hard can it be?`,
+          line2: `Famous last words... count me in!`,
+          caption: `${creator} kicked off ${ctx.worldName} with bold energy and "${topic}".`,
+        },
+        {
+          id: 'gen2',
+          narrator: `IT ALL BEGAN WITH A "QUICK IDEA"...`,
+          sfx: 'POOF!',
+          badge: 'BEGINNING',
+          headline: `The Birth of ${world}`,
+          line1: `Behold—"${topic}" is officially alive!`,
+          line2: `And so our peaceful lives ended forever.`,
+          caption: `One fresh spark from ${creator} brought ${ctx.worldName} to life.`,
+        },
+      ],
+
+      MEGA_DROP: [
+        {
+          id: 'mega1',
+          narrator: `ZERO CHILL. ONE GIGANTIC UPDATE.`,
+          sfx: 'WHAM!',
+          badge: 'POWER SURGE',
+          headline: `The Giant Leap`,
+          line1: `Boom! Built "${topic}" in one sitting!`,
+          line2: `Whoa—did you even stop to blink?!`,
+          caption: `${creator} went full throttle and dropped "${topic}" all at once.`,
+        },
+        {
+          id: 'mega2',
+          narrator: `THE SCOPE-CREEP METER JUST EXPLODED.`,
+          sfx: 'KABLAM!',
+          badge: 'LEVEL UP',
+          headline: `Go Big or Go Home`,
+          line1: `Small step? Nope. Meet "${topic}"!`,
+          line2: `I'm impressed—and slightly terrified.`,
+          caption: `${ctx.worldName} leveled up overnight thanks to "${topic}".`,
+        },
+      ],
+
+      GLOW_UP: [
+        {
+          id: 'glow1',
+          narrator: `MAKEOVER MONTAGE! ${world.toUpperCase()} GOT STYLE.`,
+          sfx: 'SHING!',
+          badge: 'GLOW-UP',
+          headline: `Looking Ridiculously Good`,
+          line1: `Check out "${topic}" now!`,
+          line2: `Okay, that looks absurdly cool.`,
+          caption: `${creator} gave ${ctx.worldName} a serious visual glow-up with "${topic}".`,
+        },
+        {
+          id: 'glow2',
+          narrator: `IF IT DOESN'T SHINE, DOES IT COUNT?`,
+          sfx: 'DAZZLE!',
+          badge: 'STYLE ARC',
+          headline: `Aesthetic Upgrade`,
+          line1: `Polished "${topic}" until it sparkles!`,
+          line2: `Finally—we're ready for the premiere!`,
+          caption: `Fresh polish from ${creator} made "${topic}" pop off the screen.`,
+        },
+      ],
+
+      LATE_NIGHT_DELUSION: [
+        {
+          id: 'night1',
+          narrator: `${clock}. SLEEP HAS LEFT THE CHAT.`,
+          sfx: `${clock}!`,
+          badge: 'NIGHT SHIFT',
+          headline: `Coded Under Moonlight`,
+          line1: `Tweaking "${topic}"... wait, is that the sun?`,
+          line2: `Go to bed! Wait—that's actually genius.`,
+          caption: `While the city snored at ${clock}, ${creator} conjured "${topic}".`,
+        },
+        {
+          id: 'night2',
+          narrator: `${clock}. PURE CAFFEINE & WILLPOWER.`,
+          sfx: 'YAWN!',
+          badge: 'AFTER DARK',
+          headline: `Midnight Breakthrough`,
+          line1: `No sleep until "${topic}" works!`,
+          line2: `That's cup four... hang in there!`,
+          caption: `Late-night inspiration struck ${creator} to pull off "${topic}".`,
+        },
+      ],
+
+      BOSS_BUG: [
+        {
+          id: 'bug1',
+          narrator: `PEACE LASTED FIVE MINUTES. THEN...`,
+          sfx: 'KRA-POW!',
+          badge: 'BUG BATTLE',
+          headline: `Ambush in ${world}`,
+          line1: `Nobody panic! Wrestling "${topic}" now!`,
+          line2: `Watch out—it's fighting back!`,
+          caption: `Chaos hit "${topic}" until ${creator} jumped in to squash the glitch.`,
+        },
+        {
+          id: 'bug2',
+          narrator: `SURELY NOTHING CAN GO WRONG. (IT DID.)`,
+          sfx: 'SMASH!',
+          badge: 'PLOT TWIST',
+          headline: `Attack of the Glitch`,
+          line1: `Found what broke "${topic}"! Take THIS!`,
+          line2: `Please tell me that's the last one...`,
+          caption: `A sneaky bug ambushed "${topic}", sparking a rescue mission by ${creator}.`,
+        },
+        {
+          id: 'bug3',
+          narrator: `RED ALERT! GREMLINS IN THE MACHINE!`,
+          sfx: 'BONK!',
+          badge: 'RESCUE OP',
+          headline: `Emergency Bug Hunt`,
+          line1: `Gotcha! "${topic}" is behaving again!`,
+          line2: `Act natural—nobody saw a thing.`,
+          caption: `${creator} hunted down the gremlin messing with "${topic}".`,
+        },
+      ],
+
+      TINY_PANIC_FIX: [
+        {
+          id: 'tiny1',
+          narrator: `TINY OOPSIE. NINJA-FAST RESCUE.`,
+          sfx: 'SNIP!',
+          badge: 'QUICK SAVE',
+          headline: `Shhh... Tell No One`,
+          line1: `Tiny slip in "${topic}". Fixed it fast!`,
+          line2: `Your secret is safe. Mostly.`,
+          caption: `${creator} pulled off a lightning-quick rescue on "${topic}".`,
+        },
+      ],
+
+      REWRITE_MADNESS: [
+        {
+          id: 'rew1',
+          narrator: `REBUILDING THE PLANE MID-FLIGHT!`,
+          sfx: 'KA-BOOM!',
+          badge: 'OVERHAUL',
+          headline: `Tearing Down the Walls`,
+          line1: `Hold on—rebuilding "${topic}" right now!`,
+          line2: `Shouldn't we land the plane first?!`,
+          caption: `Bold move: ${creator} shook up the blueprint to reinvent "${topic}".`,
+        },
+        {
+          id: 'rew2',
+          narrator: `OUT WITH THE OLD. BRACE FOR IMPACT!`,
+          sfx: 'WHOOSH!',
+          badge: 'REINVENTION',
+          headline: `The Great Rewire`,
+          line1: `Trust me—"${topic}" is about to fly!`,
+          line2: `Everything is floating!! Good luck!`,
+          caption: `${creator} fearlessly reshaped "${topic}" mid-flight.`,
+        },
+      ],
+
+      THANOS_DELETE: [
+        {
+          id: 'del1',
+          narrator: `MARIE KONDO WALKED IN & CHOSE VIOLENCE.`,
+          sfx: 'SNAP!',
+          badge: 'THE PURGE',
+          headline: `Does This Spark Joy? Nope.`,
+          line1: `Bye, dead weight! "${topic}" travels light.`,
+          line2: `Wait—am I safe?! Tell me I'm safe!`,
+          caption: `${creator} fearlessly swept away old baggage around "${topic}".`,
+        },
+      ],
+
+      EMERGENCY_REWIND: [
+        {
+          id: 'rev1',
+          narrator: `RECORD SCRATCH. PRETEND THAT NEVER HAPPENED.`,
+          sfx: 'CTRL+Z!',
+          badge: 'PLOT TWIST',
+          headline: `Turn the Car Around!`,
+          line1: `ABORT! Hit rewind on "${topic}" NOW!`,
+          line2: `Backing up at 90 miles per hour!`,
+          caption: `Plot twist! ${creator} slammed the brakes and rewound "${topic}".`,
+        },
+      ],
+
+      SAFETY_NET: [
+        {
+          id: 'safe1',
+          narrator: `FOOL ME ONCE, BUG. RAISE THE SHIELDS!`,
+          sfx: 'CLANG!',
+          badge: 'ARMOR UP',
+          headline: `Locking the Gates`,
+          line1: `Armoring "${topic}"—nothing gets past us!`,
+          line2: `Finally, some peace and quiet!`,
+          caption: `${creator} reinforced ${ctx.worldName} around "${topic}".`,
+        },
+      ],
+
+      FINALE_LAUNCH: [
+        {
+          id: 'fin1',
+          narrator: `AGAINST ALL ODDS... IT ACTUALLY WORKED!`,
+          sfx: 'SHIP IT!',
+          badge: 'FINALE',
+          headline: `Mission Accomplished`,
+          line1: `"${topic}" is LIVE! Pop the confetti!`,
+          line2: `Zero fires?! We really pulled it off!`,
+          caption: `What a ride—${creator} capped this chapter with "${topic}".`,
+        },
+      ],
+
+      ADVENTURE_BEAT: [
+        {
+          id: 'adv1',
+          narrator: `PLOT TWIST—A NEW POWER UNLOCKED!`,
+          sfx: 'ZOOM!',
+          badge: 'NEW POWER',
+          headline: `Unlocking New Powers`,
+          line1: `Check this out—just unlocked "${topic}"!`,
+          line2: `Now things are getting interesting!`,
+          caption: `${creator} pushed the story forward by adding "${topic}".`,
+        },
+        {
+          id: 'adv2',
+          narrator: `NO BRAKES ON THIS TRAIN!`,
+          sfx: 'BAM!',
+          badge: 'MOMENTUM',
+          headline: `Full Steam Ahead`,
+          line1: `Wired up "${topic}"—ready to test it?`,
+          line2: `Floor it! Let's see what happens!`,
+          caption: `Momentum surged as ${creator} dropped "${topic}" into ${ctx.worldName}.`,
+        },
+        {
+          id: 'adv3',
+          narrator: `MEANWHILE, A WILD IDEA STRUCK...`,
+          sfx: 'DING!',
+          badge: 'EUREKA',
+          headline: `The Lightbulb Moment`,
+          line1: `Wait—what if we add "${topic}"?!`,
+          line2: `Honestly? Best idea all week.`,
+          caption: `A spark of inspiration from ${creator} introduced "${topic}".`,
+        },
+        {
+          id: 'adv4',
+          narrator: `THE STORY JUST LEVELED UP AGAIN!`,
+          sfx: 'WHOOSH!',
+          badge: 'PLOT BEAT',
+          headline: `Next Stop: Greatness`,
+          line1: `Stepping up our game with "${topic}"!`,
+          line2: `Look at us—actually looking like pros!`,
+          caption: `${creator} kept the streak alive with "${topic}".`,
+        },
+      ],
+    };
+
+    const chosen = pickUnique(templates[beat] || templates.ADVENTURE_BEAT, usedTemplates, seed);
+    const dialogue = [{ speaker: h1, text: chosen.line1 }];
+    if (h2) dialogue.push({ speaker: h2, text: chosen.line2 });
+
+    return {
+      sceneType,
+      sfx: chosen.sfx,
+      badge: chosen.badge,
+      narratorBox: chosen.narrator,
+      headline: chosen.headline,
+      caption: chosen.caption,
+      speechBubble: chosen.line1,
+      dialogue,
+    };
+  }
+
+  function craftActTitle(actIdx, totalActs, commits, worldName) {
+    const short = shortWorld(worldName).toUpperCase();
+    const fixes = commits.filter((c) => c.isFix).length;
+    const nights = commits.filter((c) => c.isLateNight).length;
+    const deleted = commits.reduce((s, c) => s + (c.deleted || 0), 0);
+    const added = commits.reduce((s, c) => s + (c.added || 0), 0);
+    const roman = ['I', 'II', 'III', 'IV', 'V', 'VI'][actIdx] || String(actIdx + 1);
+
+    if (actIdx === 0) {
+      return {
+        title: `ACT I: WELCOME TO ${short}`,
+        subtitle: 'Big dreams, bold experiments, and the first spark of magic',
+      };
+    }
+    if (actIdx === totalActs - 1) {
+      return {
+        title: `ACT ${roman}: THE GRAND SHOWDOWN`,
+        subtitle: 'Everything clicks together—with just enough chaos to keep it thrilling',
+      };
+    }
+    if (deleted > added * 0.9 && deleted > 120) {
+      return {
+        title: `ACT ${roman}: THE GREAT DECLUTTERING`,
+        subtitle: 'Old ideas vanished so the real hero could shine',
+      };
+    }
+    if (fixes >= Math.max(2, Math.ceil(commits.length * 0.35))) {
+      return {
+        title: `ACT ${roman}: REVENGE OF THE GLITCHES`,
+        subtitle: 'Just when it seemed safe, the bugs fought back',
+      };
+    }
+    if (nights >= 2) {
+      return {
+        title: `ACT ${roman}: AFTER-HOURS MADNESS`,
+        subtitle: 'Late-night plots, questionable sleep schedules, brilliant twists',
+      };
+    }
+    return {
+      title: `ACT ${roman}: ESCALATING CHAOS`,
+      subtitle: 'Bigger stakes, bolder twists, and zero signs of slowing down',
+    };
+  }
+
+  function craftCharacterBio(char, worldName) {
+    const nick = cleanNick(char.path, char.basename);
+    if (char.isDeleted) {
+      return `A brave legend of ${worldName} who gave everything before riding off into the sunset.`;
+    }
+    if (char.isProtagonist) {
+      return `The undisputed star of ${worldName}—always in the middle of the action (${char.commits} scenes!).`;
+    }
+    if ((char.fixCommits || 0) >= 2) {
+      return `${nick} survived ${char.fixCommits} wild bug battles and wears every Band-Aid with pride.`;
+    }
+    if ((char.lateNightCommits || 0) >= 2) {
+      return `Does its best work after midnight. Runs on pure caffeine and sheer willpower.`;
+    }
+    return `Trusted scene-stealer in ${worldName}, showing up whenever the plot heats up.`;
+  }
+
+  const api = {
+    cleanNick,
+    humanizeRepoWorld,
+    extractTopic,
+    craftPanelStory,
+    craftActTitle,
+    craftCharacterBio,
+  };
+
+  global.StoryCraft = api;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+})(typeof window !== 'undefined' ? window : globalThis);

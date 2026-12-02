@@ -90,13 +90,15 @@
           })
           .join('');
 
+        const isLastPage = idx === (story.chapters || []).length - 1;
         return `
           <section class="comic-page" id="${esc(ch.id)}">
             <header class="page-header">
               <h2>${esc(ch.title)}</h2>
-              <span class="page-folio">PAGE ${pageNum} · ${ch.commitCount} commits</span>
+              <span class="page-folio">PAGE ${pageNum}</span>
             </header>
             <div class="comic-grid">${panelsHtml}</div>
+            ${isLastPage ? `<div class="cliffhanger-stamp">TO BE CONTINUED... NEXT TIME SOMEBODY OPENS THE EDITOR AT 2 AM</div>` : ''}
           </section>
         `;
       })
@@ -405,14 +407,15 @@
         html = await res.text();
       } else {
         // Static GitHub Pages export: snapshot current rendered comic cleanly!
-        const [cssText, engineText, ghText, appText] = await Promise.all([
+        const [cssText, engineText, craftText, ghText, appText] = await Promise.all([
           fetch('./styles.css').then((r) => r.text()),
           fetch('./comic-engine.js').then((r) => r.text()),
+          fetch('./story-craft.js').then((r) => r.text()),
           fetch('./github-analyzer.js').then((r) => r.text()),
           fetch('./app.js').then((r) => r.text()),
         ]);
         const safeStory = JSON.stringify(currentStory).replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
-        html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>RepoSaga — ${esc(currentStory.meta.repoName)}</title><style>${cssText}</style></head><body>${document.body.innerHTML}<script>window.__REPOSAGA_EMBEDDED_STORY__=${safeStory};<\/script><script>${engineText}<\/script><script>${ghText}<\/script><script>${appText}<\/script></body></html>`;
+        html = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>RepoSaga — ${esc(currentStory.meta.repoName)}</title><style>${cssText}</style></head><body>${document.body.innerHTML}<script>window.__REPOSAGA_EMBEDDED_STORY__=${safeStory};<\/script><script>${engineText}<\/script><script>${craftText}<\/script><script>${ghText}<\/script><script>${appText}<\/script></body></html>`;
       }
       const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);

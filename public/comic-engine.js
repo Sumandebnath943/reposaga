@@ -416,9 +416,9 @@
 
   // In-scene Comic Speech Bubble with curved comic tail & speaker tag!
   function drawSpeechBubble({ x, y, width, text, speaker, tailX, tailY, align = 'left' }) {
-    const lines = wrapText(text, Math.max(16, Math.floor((width - 26) / 7.2)), 3);
-    const lineH = 16;
-    const padY = 12;
+    const lines = wrapText(text, Math.max(20, Math.floor((width - 22) / 6.7)), 3);
+    const lineH = 15;
+    const padY = 10;
     const hasSpeaker = !!speaker;
     const h = padY * 2 + lines.length * lineH + (hasSpeaker ? 12 : 0);
     const rx = x;
@@ -427,8 +427,8 @@
 
     const textEls = lines
       .map((ln, idx) => {
-        const ty = ry + padY + (hasSpeaker ? 13 : 0) + 12 + idx * lineH;
-        return `<text x="${rx + 14}" y="${ty}" font-family="'Comic Neue', 'Trebuchet MS', 'Segoe UI', sans-serif" font-size="13.5" font-weight="700" fill="#121216">${esc(ln)}</text>`;
+        const ty = ry + padY + (hasSpeaker ? 12 : 0) + 11 + idx * lineH;
+        return `<text x="${rx + 12}" y="${ty}" font-family="'Comic Neue', 'Trebuchet MS', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#121216">${esc(ln)}</text>`;
       })
       .join('');
 
@@ -452,13 +452,13 @@
   // Yellow Comic Narrator Caption Box pinned inside top-left of the panel!
   function drawNarratorBox(text, maxW) {
     if (!text) return '';
-    const lines = wrapText(text.toUpperCase(), Math.max(24, Math.floor((maxW - 24) / 7.5)), 2);
-    const boxW = Math.min(maxW, Math.max(190, Math.max(...lines.map((l) => l.length)) * 7.6 + 26));
-    const boxH = 14 + lines.length * 16;
+    const lines = wrapText(text.toUpperCase(), Math.max(30, Math.floor((maxW - 20) / 6.8)), 2);
+    const boxW = Math.min(maxW, Math.max(190, Math.max(...lines.map((l) => l.length)) * 7.1 + 24));
+    const boxH = 12 + lines.length * 15;
     const tEls = lines
       .map(
         (ln, i) =>
-          `<text x="20" y="${26 + i * 16}" font-family="'Comic Neue', 'Trebuchet MS', sans-serif" font-size="12" font-weight="900" letter-spacing="0.4" fill="#121216">${esc(ln)}</text>`
+          `<text x="18" y="${24 + i * 15}" font-family="'Comic Neue', 'Trebuchet MS', sans-serif" font-size="11.5" font-weight="900" letter-spacing="0.35" fill="#121216">${esc(ln)}</text>`
       )
       .join('');
     return `
@@ -617,7 +617,7 @@
           <!-- Rooftop concrete parapet + glowing terminal hologram -->
           <rect x="0" y="${H - 42}" width="${W}" height="42" fill="#1B1D29" stroke="#121216" stroke-width="3.5"/>
           <polygon points="${W * 0.5 - 70},${H - 42} ${W * 0.5 - 110},135 ${W * 0.5 + 110},135 ${W * 0.5 + 70},${H - 42}" fill="#4CC9F0" opacity="0.18"/>
-          <text x="${W - 18}" y="${H - 16}" text-anchor="end" font-family="monospace" font-size="13" font-weight="bold" fill="#63E6BE">&gt; git init &amp;&amp; commit #1 (+${(panel.added || 0).toLocaleString()} lines)</text>
+          <text x="${W - 18}" y="${H - 16}" text-anchor="end" font-family="monospace" font-size="12.5" font-weight="bold" fill="#63E6BE">★ EPISODE 1 BEGINS ★</text>
         `;
         h1HeadX = isWide ? 245 : 150;
         h2HeadX = isWide ? 525 : 325;
@@ -949,7 +949,7 @@
     }
 
     // Yellow Comic Narrator Caption Box pinned top-left!
-    const narratorSvg = drawNarratorBox(panel.narratorBox || `${panel.badge}: ${panel.headline}`, isWide ? 470 : 320);
+    const narratorSvg = drawNarratorBox(panel.narratorBox || `${panel.badge}: ${panel.headline}`, isWide ? 540 : 350);
 
     // Subtle newsprint ink border inside SVG
     return `

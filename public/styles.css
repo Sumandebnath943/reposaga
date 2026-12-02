@@ -497,6 +497,27 @@ body {
 .diff-add { color: var(--good); font-weight: 700; }
 .diff-del { color: var(--danger); font-weight: 700; }
 
+.cliffhanger-stamp {
+  margin-top: 16px;
+  display: inline-block;
+  float: right;
+  background: #FFE066;
+  color: #121216;
+  border: 2.5px solid #121216;
+  box-shadow: 3px 3px 0 #121216;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  letter-spacing: 1px;
+  padding: 5px 12px;
+  transform: rotate(-1deg);
+}
+
+.comic-page::after {
+  content: '';
+  display: block;
+  clear: both;
+}
+
 /* ======================================================
    CLEAN CAST & DUOS GALLERY
    ====================================================== */

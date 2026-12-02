@@ -217,40 +217,45 @@ export async function scriptComicWithAi(story, config) {
     })),
   };
 
-  const tone = config.tone || 'indie graphic novel (witty, punchy, dramatic, grounded in real engineering drama)';
+  const tone = config.tone || 'XKCD meets Into the Spider-Verse (hilarious, relatable, punchy, zero corporate jargon)';
 
-  const systemPrompt = `You are an acclaimed comic-book scriptwriter turning real Git repository history into an unforgettable graphic novel.
+  const systemPrompt = `You are a comedy graphic-novel writer (XKCD × Spider-Verse × Arrested Development deadpan narrator) turning a software project's history into a genuinely FUNNY, human comic book that anyone—even a non-coder—will laugh at.
 Style & Tone: ${tone}.
-Rules:
-1. Stay 100% grounded in the real commit messages, filenames, authors, and stats provided — never invent fake technologies not implied by the repo.
-2. Write crisp, punchy comic lettering!
-   - "narratorBox": 5-14 words, classic comic caption style (e.g., "MEANWHILE, AT 2:41 AM ON A TUESDAY...")
-   - "dialogue": array of 1 or 2 short speech bubbles (max 14 words each) where the starring file characters talk or banter about what just happened in that commit! Use the exact filename (basename) as "speaker".
-   - "sfx": bold 1-2 word comic sound effect (e.g. "KRA-KOOM!", "CTRL+Z!", "SNAP!", "SHIP IT!")
-   - "caption": 1 sharp sentence tying the real commit & author to the story arc.
-3. Return ONLY valid JSON matching this exact schema (no markdown explanation outside JSON):
+
+STRICT ANTI-SLOP RULES (DO NOT VIOLATE):
+1. NEVER use boring tech/git clichés: FORBIDDEN words/phrases include "pushed to main", "refactored the codebase", "tectonic shift", "milestone", "enhanced functionality", "streamlined", "robust", "seamless", "leverages", "git commit", or raw file extensions (".tsx", ".js", ".py") inside dialogue!
+2. NEVER copy-paste raw commit messages into speech bubbles! Translate what happened into HUMAN DRAMA & COMEDY (ambition, hubris, 2 AM caffeine delusion, sudden panic when something breaks, Marie Kondo mass deletions, smug victory).
+3. Treat the repo as a living WORLD and the files as quirky CHARACTERS with short nicknames (e.g. "MapCanvas", "Player", "Gateway") who argue, joke, hype each other up, and panic together.
+4. Build ONE continuous 3-Act story with escalating stakes and a running joke that pays off on the final panel!
+5. Lettering limits (keep it crisp & readable!):
+   - "narratorBox": 5-12 words MAX, witty sarcastic comic narrator caption (NEVER repeat the same phrasing across panels!).
+   - "dialogue": 1 or 2 short speech bubbles (MAX 13 words each!) sounding like real witty comic characters talking.
+   - "sfx": 1-2 punchy comic sound effect words (e.g. "KRA-POW!", "SNIP!", "YAWN!", "KABLAM!", "CTRL+Z!", "TA-DA!").
+   - "caption": 1 short fun plain-English sentence (zero jargon!) connecting the beat to the story.
+
+Return ONLY valid JSON matching this exact schema:
 {
-  "issueTitle": "Punchy Comic Title for the Repo",
-  "genre": "2-3 WORD COMIC GENRE",
-  "tagline": "One-sentence comic cover blurb",
+  "issueTitle": "Catchy Comic Book Cover Title",
+  "genre": "2-3 WORD FUN GENRE",
+  "tagline": "One playful comic blurb (zero tech jargon)",
   "chapters": [
     { "id": "chapter-1", "title": "ACT I: ...", "subtitle": "..." }
   ],
   "panels": [
     {
       "id": "panel-1-1",
-      "narratorBox": "UPPERCASE OR PUNCHY NARRATOR BOX...",
-      "headline": "Short Dramatic Beat Headline",
-      "sfx": "ZAP!",
+      "narratorBox": "WITTY NARRATOR CAPTION...",
+      "headline": "Fun Short Beat Title",
+      "sfx": "SPARK!",
       "dialogue": [
-        { "speaker": "fileA.ts", "text": "Short punchy comic line!" },
-        { "speaker": "fileB.ts", "text": "Short witty reply!" }
+        { "speaker": "ShortName", "text": "Funny spoken comic line!" },
+        { "speaker": "OtherName", "text": "Witty reply!" }
       ],
-      "caption": "One-sentence story beat."
+      "caption": "One playful plain-English story sentence."
     }
   ],
   "characterBios": {
-    "src/example.ts": "Witty 1-sentence comic bio for this file character."
+    "src/example.ts": "Funny 1-sentence personality bio for this character."
   }
 }`;
 

@@ -1,6 +1,10 @@
 import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
+
+const require = createRequire(import.meta.url);
+const StoryCraft = require('../public/story-craft.js');
 
 const MAX_COMMITS = 1200;
 
@@ -287,11 +291,11 @@ function toRoman(n) {
   return map[n - 1] || String(n);
 }
 
-function selectChapterPanels(chapterCommits, chapterNumber, totalChapters, avgChurn) {
+function selectChapterPanels(chapterCommits, chapterNumber, totalChapters, avgChurn, worldName, usedTemplates) {
   const panels = [];
   const usedHashes = new Set();
 
-  const pickPanel = (commit, type, layout, sfx, badge, headline, caption) => {
+  const pickPanel = (commit, layout, isFirstPanel = false, isFinalPanel = false) => {
     if (!commit || usedHashes.has(commit.hash)) return;
     usedHashes.add(commit.hash);
 
@@ -300,49 +304,32 @@ function selectChapterPanels(chapterCommits, chapterNumber, totalChapters, avgCh
       .slice(0, 3)
       .map((f) => f.path);
 
-    const baseFiles = topFiles.map((fp) => path.basename(fp));
-    const speaker1 = baseFiles[0] || 'core';
-    const speaker2 = baseFiles[1] || null;
-
-    const narratorByType = {
-      GENESIS: `DAY ONE — ${commit.dateLabel}. AN EMPTY FOLDER AWAKENS...`,
-      REFACTOR_STORM: `WARNING: MASSIVE STRUCTURAL REWIRE IN PROGRESS...`,
-      MASS_PURGE: `THE GREAT PRUNING — ${commit.deleted.toLocaleString()} LINES ERASED...`,
-      BOSS_FIGHT: `RED ALERT! A BUG BREACHED THE PERIMETER...`,
-      MIDNIGHT_OIL: `MEANWHILE, AT ${String(commit.hour).padStart(2, '0')}:XX AM...`,
-      REVERT_TWIST: `PLOT TWIST! EMERGENCY ROLLBACK TRIGGERED...`,
-      MILESTONE_RELEASE: `COUNTDOWN COMPLETE — RELEASE LOCKED IN...`,
-      CHAPTER_CLIMAX: `ACT ${toRoman(chapterNumber)} HEATS UP ON ${commit.dateLabel}...`,
-    };
-
-    const replyByType = {
-      GENESIS: 'Strap in — this codebase is going places!',
-      REFACTOR_STORM: 'Hold onto your imports! Everything is moving!',
-      MASS_PURGE: 'Tell the git log... I tried my best.',
-      BOSS_FIGHT: 'Patch incoming — cover the edge cases!',
-      MIDNIGHT_OIL: 'Is that coffee #4 or #5?',
-      REVERT_TWIST: 'Abort! Pretend that commit never happened!',
-      MILESTONE_RELEASE: 'Tests green! Pop the confetti!',
-      CHAPTER_CLIMAX: `That's +${commit.added} fresh lines on the board!`,
-    };
-
-    const dialogue = [{ speaker: speaker1, text: truncate(commit.subject, 76) }];
-    if (speaker2) {
-      dialogue.push({ speaker: speaker2, text: replyByType[type] || 'Right behind you!' });
-    }
+    const crafted = StoryCraft.craftPanelStory(
+      commit,
+      {
+        worldName,
+        actNum: chapterNumber,
+        totalActs: totalChapters,
+        isFirstPanel,
+        isFinalPanel,
+        topFiles,
+        panelIndex: (chapterNumber - 1) * 4 + panels.length,
+      },
+      usedTemplates
+    );
 
     panels.push({
       id: `panel-${chapterNumber}-${panels.length + 1}`,
       chapterNumber,
-      type,
+      type: crafted.sceneType,
       layout,
-      sfx,
-      badge,
-      narratorBox: narratorByType[type] || `MEANWHILE ON ${commit.dateLabel}...`,
-      headline,
-      caption,
-      speechBubble: truncate(commit.subject, 78),
-      dialogue,
+      sfx: crafted.sfx,
+      badge: crafted.badge,
+      narratorBox: crafted.narratorBox,
+      headline: crafted.headline,
+      caption: crafted.caption,
+      speechBubble: crafted.speechBubble,
+      dialogue: crafted.dialogue,
       speakerFile: topFiles[0] || null,
       commitHash: commit.shortHash,
       author: commit.author,
@@ -356,140 +343,50 @@ function selectChapterPanels(chapterCommits, chapterNumber, totalChapters, avgCh
     });
   };
 
-  // 1. Genesis panel for Chapter 1 first commit
   if (chapterNumber === 1 && chapterCommits.length > 0) {
-    const first = chapterCommits[0];
-    pickPanel(
-      first,
-      'GENESIS',
-      'wide',
-      'ZAP!',
-      'ORIGIN STORY',
-      'In the Beginning, There Was `git init`',
-      `${first.author} ignited the repository with ${first.files.length || 1} founding file${first.files.length === 1 ? '' : 's'} (+${first.added.toLocaleString()} lines).`
-    );
+    pickPanel(chapterCommits[0], 'wide', true, chapterCommits.length === 1 && totalChapters === 1);
   }
 
-  // 2. Revert Plot Twist
   const revertCommit = chapterCommits.find((c) => c.isRevert && !usedHashes.has(c.hash));
-  if (revertCommit) {
-    pickPanel(
-      revertCommit,
-      'REVERT_TWIST',
-      'normal',
-      'REWIND!',
-      'PLOT TWIST',
-      'Wait — Turn the Ship Around!',
-      `${revertCommit.author} hit the emergency brake and rolled back history.`
-    );
-  }
+  if (revertCommit) pickPanel(revertCommit, 'normal');
 
-  // 3. Mass Purge (Thanos Snap)
   const purgeCommit = [...chapterCommits]
     .filter((c) => !usedHashes.has(c.hash) && c.deleted >= Math.max(40, c.added * 1.8))
     .sort((a, b) => b.deleted - a.deleted)[0];
-  if (purgeCommit) {
-    pickPanel(
-      purgeCommit,
-      'MASS_PURGE',
-      'normal',
-      'SNAP!',
-      'MASS DELETION',
-      `${purgeCommit.deleted.toLocaleString()} Lines Vanished Into Dust`,
-      `${purgeCommit.author} purged legacy weight across ${purgeCommit.files.length} file${purgeCommit.files.length === 1 ? '' : 's'}.`
-    );
-  }
+  if (purgeCommit) pickPanel(purgeCommit, 'normal');
 
-  // 4. Refactor Storm (highest churn refactor or biggest churn)
   const refactorCommit = [...chapterCommits]
     .filter((c) => !usedHashes.has(c.hash) && (c.isRefactor || c.churn >= Math.max(80, avgChurn * 1.8)))
     .sort((a, b) => b.churn - a.churn)[0];
-  if (refactorCommit) {
-    pickPanel(
-      refactorCommit,
-      'REFACTOR_STORM',
-      'wide',
-      'BOOM!',
-      'REFACTOR STORM',
-      `Tectonic Shift: ${refactorCommit.churn.toLocaleString()} Lines Reshaped`,
-      `${refactorCommit.author} tore open ${refactorCommit.files.length} files (+${refactorCommit.added} / -${refactorCommit.deleted}).`
-    );
-  }
+  if (refactorCommit) pickPanel(refactorCommit, 'wide');
 
-  // 5. Boss Fight (biggest fix commit)
   const bossCommit = [...chapterCommits]
     .filter((c) => !usedHashes.has(c.hash) && c.isFix)
     .sort((a, b) => b.churn - a.churn)[0];
-  if (bossCommit) {
-    const fixCount = chapterCommits.filter((c) => c.isFix).length;
-    pickPanel(
-      bossCommit,
-      'BOSS_FIGHT',
-      'normal',
-      'POW!',
-      'BUG BOSS FIGHT',
-      fixCount > 2 ? `Battle #${fixCount} Against the Swarm` : 'A Wild Bug Appears!',
-      `${bossCommit.author} struck back in ${bossCommit.files[0]?.path ? path.basename(bossCommit.files[0].path) : 'the codebase'}.`
-    );
-  }
+  if (bossCommit) pickPanel(bossCommit, 'normal');
 
-  // 6. Midnight Oil (late-night commit)
   const midnightCommit = [...chapterCommits]
     .filter((c) => !usedHashes.has(c.hash) && c.isLateNight)
     .sort((a, b) => b.churn - a.churn)[0];
-  if (midnightCommit) {
-    const hh = String(midnightCommit.hour).padStart(2, '0');
-    pickPanel(
-      midnightCommit,
-      'MIDNIGHT_OIL',
-      'normal',
-      `${hh}:XX AM!`,
-      'AFTER HOURS',
-      'Coded While the City Slept',
-      `${midnightCommit.author} pushed a ${hh}:00 AM commit touching ${midnightCommit.files.length} files.`
-    );
-  }
+  if (midnightCommit) pickPanel(midnightCommit, 'normal');
 
-  // 7. Milestone Release
   const releaseCommit = [...chapterCommits]
     .filter((c) => !usedHashes.has(c.hash) && c.isRelease)
     .pop();
-  if (releaseCommit) {
-    const label = releaseCommit.tags[0] || 'Milestone';
-    pickPanel(
-      releaseCommit,
-      'MILESTONE_RELEASE',
-      'wide',
-      'SHIP IT!',
-      `RELEASE ${label.toUpperCase()}`,
-      `Victory Lap: ${label} Goes Live`,
-      `${releaseCommit.author} sealed the chapter with a landmark milestone.`
-    );
-  }
+  if (releaseCommit) pickPanel(releaseCommit, 'wide', false, chapterNumber === totalChapters);
 
-  // Ensure every chapter has at least 2 panels (or 1 if chapter has 1 commit)
   const remaining = chapterCommits
     .filter((c) => !usedHashes.has(c.hash))
     .sort((a, b) => b.churn - a.churn);
 
   while (panels.length < Math.min(3, chapterCommits.length) && remaining.length > 0) {
     const next = remaining.shift();
-    pickPanel(
-      next,
-      'CHAPTER_CLIMAX',
-      panels.length === 0 ? 'wide' : 'normal',
-      'WHOOSH!',
-      'KEY BEAT',
-      `Momentum Surge (+${next.added} / -${next.deleted})`,
-      `${next.author} advanced ${next.files.length || 1} file${next.files.length === 1 ? '' : 's'} on ${next.dateLabel}.`
-    );
+    pickPanel(next, panels.length === 0 ? 'wide' : 'normal', false, chapterNumber === totalChapters && remaining.length === 0);
   }
 
-  // Keep panels in chronological order within chapter
   const orderMap = new Map(chapterCommits.map((c, idx) => [c.shortHash, idx]));
   panels.sort((a, b) => (orderMap.get(a.commitHash) ?? 0) - (orderMap.get(b.commitHash) ?? 0));
 
-  // Normalize layouts so rows look crisp in a 2-column comic grid
   if (panels.length === 1) {
     panels[0].layout = 'wide';
   } else if (panels.length === 2) {
@@ -648,6 +545,8 @@ export function analyzeRepository(inputPath) {
     })
     .slice(0, 12);
 
+  const worldName = StoryCraft.humanizeRepoWorld(repoName);
+
   const characters = rankedFiles.map((f, idx) => {
     const archetype = classifyArchetype(f.path);
     const isDeleted = trackedNow.size > 0 && !trackedNow.has(f.path);
@@ -655,24 +554,15 @@ export function analyzeRepository(inputPath) {
     const fixRatio = f.fixCommits / Math.max(1, f.commits);
     const traits = [];
 
-    if (isProtagonist) traits.push('PROTAGONIST');
-    if (isDeleted) traits.push('FALLEN HERO');
+    if (isProtagonist) traits.push('STAR');
+    if (isDeleted) traits.push('FALLEN LEGEND');
     if (fixRatio >= 0.3 && f.fixCommits >= 2) traits.push('BATTLE-SCARRED');
     if (f.lateNightCommits >= 2) traits.push('NIGHT OWL');
     if (f.commits >= Math.max(5, commits.length * 0.2)) traits.push('HOTSPOT');
     if (f.lastChapter === 1 && rawChapters.length > 2) traits.push('ANCIENT RELIC');
-    if (traits.length === 0) traits.push('STEADY ALLY');
+    if (traits.length === 0) traits.push('SCENE STEALER');
 
-    let bio = `Touched in ${f.commits} commit${f.commits === 1 ? '' : 's'} (+${f.added.toLocaleString()} / -${f.deleted.toLocaleString()}).`;
-    if (isDeleted) {
-      bio = `Fought through ${f.commits} commits before vanishing in Act ${toRoman(f.lastChapter)}.`;
-    } else if (fixRatio >= 0.35 && f.fixCommits >= 2) {
-      bio = `Survived ${f.fixCommits} bug battles across ${f.commits} commits — scarred but standing.`;
-    } else if (isProtagonist) {
-      bio = `The beating heart of ${repoName}: ${f.commits} commits and ${(f.added + f.deleted).toLocaleString()} total churn.`;
-    }
-
-    return {
+    const charObj = {
       ...f,
       netLines: f.added - f.deleted,
       archetype: archetype.role,
@@ -682,9 +572,10 @@ export function analyzeRepository(inputPath) {
       isProtagonist,
       fixRatio: Number(fixRatio.toFixed(2)),
       traits,
-      bio,
       seed: hashString(f.path),
     };
+    charObj.bio = StoryCraft.craftCharacterBio(charObj, worldName);
+    return charObj;
   });
 
   // Inseparable Duos
@@ -710,10 +601,11 @@ export function analyzeRepository(inputPath) {
 
   // Build chapters & comic panels
   const panelByCommit = new Map();
+  const usedTemplates = new Set();
   const chapters = rawChapters.map((ch, idx) => {
     const chNum = idx + 1;
-    const { title, subtitle, mood } = titleChapter(ch.commits, idx, rawChapters.length);
-    const panels = selectChapterPanels(ch.commits, chNum, rawChapters.length, avgChurn);
+    const actMeta = StoryCraft.craftActTitle(idx, rawChapters.length, ch.commits, worldName);
+    const panels = selectChapterPanels(ch.commits, chNum, rawChapters.length, avgChurn, worldName, usedTemplates);
     for (const p of panels) {
       panelByCommit.set(p.commitHash, p.id);
     }
@@ -722,9 +614,8 @@ export function analyzeRepository(inputPath) {
     return {
       id: `chapter-${chNum}`,
       number: chNum,
-      title,
-      subtitle,
-      mood,
+      title: actMeta.title,
+      subtitle: actMeta.subtitle,
       dateStart: ch.commits[0].dateLabel,
       dateEnd: ch.commits[ch.commits.length - 1].dateLabel,
       commitCount: ch.commits.length,
@@ -735,7 +626,9 @@ export function analyzeRepository(inputPath) {
   });
 
   const totalPanels = chapters.reduce((s, ch) => s + ch.panels.length, 0);
-  const { genre, tagline } = detectGenre(commits, totalAdded, totalDeleted);
+  const { genre } = detectGenre(commits, totalAdded, totalDeleted);
+  const leadCreator = authors[0]?.name ? authors[0].name.split(/\s+/)[0] : 'the team';
+  const tagline = `How ${leadCreator} built ${worldName} through bold ideas, sudden plot twists, and sheer stubbornness.`;
 
   // Timeline points (downsample gently if > 160 commits)
   const timeline = commits.map((c, idx) => ({
@@ -758,6 +651,7 @@ export function analyzeRepository(inputPath) {
   return {
     meta: {
       repoName,
+      issueTitle: `THE ${worldName.toUpperCase()} CHRONICLES`,
       repoPath: gitRoot,
       totalCommits: commits.length,
       totalAuthors: authorMap.size,
