@@ -54,100 +54,26 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  // 5 Authentic Multi-Row Printed Comic Page Layouts (12-column grid, matched SVG aspect ratios!)
-  const PAGE_TEMPLATES_5 = [
-    // Tpl 0: Panoramic Splash Top -> Asymmetric Mid -> Asymmetric Bottom (3 Tiers)
-    [
-      { span: 'span-12', shape: 'wide' },
-      { span: 'span-7', shape: 'normal' },
-      { span: 'span-5', shape: 'narrow' },
-      { span: 'span-5', shape: 'narrow' },
-      { span: 'span-7', shape: 'normal' },
-    ],
-    // Tpl 1: Double Top -> Middle Panoramic News/Gag Splash -> Double Bottom (3 Tiers)
-    [
-      { span: 'span-7', shape: 'normal' },
-      { span: 'span-5', shape: 'narrow' },
-      { span: 'span-12', shape: 'wide' },
-      { span: 'span-6', shape: 'normal' },
-      { span: 'span-6', shape: 'normal' },
-    ],
-    // Tpl 2: Asymmetric Top -> Asymmetric Mid -> Panoramic Climax Splash Bottom (3 Tiers)
-    [
-      { span: 'span-5', shape: 'narrow' },
-      { span: 'span-7', shape: 'normal' },
-      { span: 'span-7', shape: 'normal' },
-      { span: 'span-5', shape: 'narrow' },
-      { span: 'span-12', shape: 'wide' },
-    ],
-    // Tpl 3: Double Opening -> Rapid 3-Beat Triple Strip (2 Tiers)
-    [
-      { span: 'span-6', shape: 'normal' },
-      { span: 'span-6', shape: 'normal' },
-      { span: 'span-4', shape: 'narrow' },
-      { span: 'span-4', shape: 'narrow' },
-      { span: 'span-4', shape: 'narrow' },
-    ],
-    // Tpl 4: 3-Beat Rapid Setup -> Asymmetric Double Payoff (2 Tiers)
-    [
-      { span: 'span-4', shape: 'narrow' },
-      { span: 'span-4', shape: 'narrow' },
-      { span: 'span-4', shape: 'narrow' },
-      { span: 'span-5', shape: 'narrow' },
-      { span: 'span-7', shape: 'normal' },
-    ],
-  ];
-
-  const PAGE_TEMPLATES_4 = [
-    [
-      { span: 'span-12', shape: 'wide' },
-      { span: 'span-4', shape: 'narrow' },
-      { span: 'span-4', shape: 'narrow' },
-      { span: 'span-4', shape: 'narrow' },
-    ],
-    [
-      { span: 'span-7', shape: 'normal' },
-      { span: 'span-5', shape: 'narrow' },
-      { span: 'span-5', shape: 'narrow' },
-      { span: 'span-7', shape: 'normal' },
-    ],
-  ];
-
-  function pickPageTemplate(panels, chIdx) {
-    const n = panels.length;
-    if (n >= 5) {
-      // If panel 3 is breaking_news_tv, prefer templates where panel index 2 is wide/normal (Tpl 1 or Tpl 2)!
-      const p3News = panels[2]?.scene?.composition === 'breaking_news_tv';
-      if (p3News) {
-        return chIdx % 2 === 0 ? PAGE_TEMPLATES_5[1] : PAGE_TEMPLATES_5[2];
-      }
-      return PAGE_TEMPLATES_5[chIdx % PAGE_TEMPLATES_5.length];
-    }
-    if (n === 4) return PAGE_TEMPLATES_4[chIdx % PAGE_TEMPLATES_4.length];
-    if (n === 3) {
-      return chIdx % 2 === 0
-        ? [{ span: 'span-12', shape: 'wide' }, { span: 'span-6', shape: 'normal' }, { span: 'span-6', shape: 'normal' }]
-        : [{ span: 'span-6', shape: 'normal' }, { span: 'span-6', shape: 'normal' }, { span: 'span-12', shape: 'wide' }];
-    }
-    if (n === 2) return [{ span: 'span-6', shape: 'normal' }, { span: 'span-6', shape: 'normal' }];
-    return [{ span: 'span-12', shape: 'wide' }];
-  }
-
   function renderActivePage(direction = 'next') {
     const slot = $('#activePageSlot');
     if (!slot || !currentStory) return;
 
     const animClass = direction === 'prev' ? 'flip-prev' : direction === 'next' ? 'flip-next' : '';
 
-    // Page 0: Illustrated Comic Book Cover + Full Ensemble "MEET THE CAST" Strip!
+    // Page 0: Repo-Specific Comic Book Cover + Dynamically Synthesized Ensemble Cast!
     if (currentPage === 0) {
       const m = currentStory.meta || {};
       const arcCount = (currentStory.chapters || []).length;
       const panelTotal = (currentStory.chapters || []).reduce((s, ch) => s + (ch.panels?.length || 0), 0);
       const cast = currentStory.cast || {
-        builder: { name: (currentStory.authors?.[0]?.name || 'Builder').split(/\s+/)[0], actorType: 'builder', role: 'Lead Builder', blurb: `Creator of ${m.repoName || 'this project'}.` },
-        sidekick: { name: 'Ducky', actorType: 'duck', role: 'Rubber Duck Critic', blurb: 'Questions every bold 2 AM decision.' },
-        ensembleCards: [{ name: 'Glitch', actorType: 'bug_gremlin', role: 'Chaos Gremlin', blurb: 'Shows up right when everything works.' }],
+        builder: { name: (currentStory.authors?.[0]?.name || 'Builder').split(/\s+/)[0], silhouette: 'hoodie_dev', role: 'Lead Creator', blurb: `Creator of ${m.repoName || 'this project'}.` },
+        sidekick: { name: 'Buddy', silhouette: 'floating_bot', role: 'Sidekick', blurb: 'Watches every bold 2 AM decision.' },
+        ensembleCards: [{ name: 'Glitch', silhouette: 'spiky_gremlin', role: 'Chaos Gremlin', blurb: 'Shows up right when everything works.' }],
+      };
+      const coverTheme = {
+        setting: cast.domain?.coverSetting || 'rooftop_sunrise',
+        mood: cast.domain?.coverMood || 'golden_hour',
+        issueTag: cast.domain?.issueTag || 'ISSUE #1!',
       };
       const castList = [
         cast.builder,
@@ -185,7 +111,7 @@
           </div>
 
           <div class="cover-splash-frame">
-            ${window.ComicEngine.renderCoverTeamArt(cast, m.issueTitle || m.repoName)}
+            ${window.ComicEngine.renderCoverTeamArt(cast, m.issueTitle || m.repoName, coverTheme)}
           </div>
 
           <div class="cover-cast-strip">${castHtml}</div>
@@ -206,7 +132,7 @@
       return;
     }
 
-    // Pages 1..N: Multi-Row 4–5 Panel Printed Comic Book Spread!
+    // Pages 1..N: Authentic Non-Uniform Comic Book Page Architecture (12 Layouts, 1-to-6 Panels!)
     const chIdx = currentPage - 1;
     const ch = currentStory.chapters[chIdx];
     if (!ch) return;
@@ -216,26 +142,36 @@
     const totalArcPages = String(currentStory.chapters.length).padStart(2, '0');
 
     const panels = ch.panels || [];
-    const tpl = pickPageTemplate(panels, chIdx);
+    const fallbackLayout =
+      panels.length === 1 ? 'splash_single' :
+      panels.length === 2 ? 'double_widescreen' :
+      panels.length === 3 ? 'three_cinema_tiers' :
+      panels.length === 4 ? 'vertical_tower_left' :
+      panels.length >= 6 ? 'classic_six_comedy' : 'asymmetric_five_top';
+    const layoutId = ch.layoutId || fallbackLayout;
 
-    const panelsHtml = panels
-      .map((p, idx) => {
-        const slotSpec = tpl[idx] || { span: 'span-6', shape: 'normal' };
-        const panelWithShape = { ...p, shape: slotSpec.shape };
-        const svg = window.ComicEngine.renderComicPanelArt(panelWithShape, charMap, currentStory.cast);
-        return `
-          <article class="comic-panel ${slotSpec.span}" data-panel-id="${esc(p.id)}">
-            <div class="panel-art-wrap">${svg}</div>
-            <div class="panel-strip">
-              <p class="panel-narration">${esc(p.caption)}</p>
-              <span class="panel-meta">
-                #${esc(p.commitHash)}${(p.added || p.deleted) ? ` · <span class="diff-add">+${p.added}</span> <span class="diff-del">-${p.deleted}</span>` : ''}
-              </span>
-            </div>
-          </article>
-        `;
-      })
-      .join('');
+    const renderPanelNode = (p, idx) => {
+      const areaClass = p.area || `p${idx + 1}`;
+      const svg = window.ComicEngine.renderComicPanelArt(p, charMap, currentStory.cast);
+      return `
+        <article class="comic-panel ${esc(areaClass)}" data-panel-id="${esc(p.id)}" title="Click to inspect commit #${esc(p.commitHash)}">
+          <div class="panel-art-wrap">${svg}</div>
+        </article>
+      `;
+    };
+
+    let gridInnerHtml = '';
+    if (layoutId === 'inset_reaction_spread' && panels.length >= 3) {
+      gridInnerHtml = `
+        <div class="inset-top-stage">
+          ${renderPanelNode(panels[0], 0)}
+          ${renderPanelNode({ ...panels[1], shape: 'inset' }, 1)}
+        </div>
+        ${renderPanelNode(panels[2], 2)}
+      `;
+    } else {
+      gridInnerHtml = panels.map((p, idx) => renderPanelNode(p, idx)).join('');
+    }
 
     const showDirectPageBtn = !window.__REPOSAGA_EMBEDDED_STORY__;
     slot.innerHTML = `
@@ -246,11 +182,11 @@
             ${ch.subtitle ? `<p class="page-sub">${esc(ch.subtitle)}</p>` : ''}
           </div>
           <div class="page-header-right">
-            ${showDirectPageBtn ? `<button type="button" class="btn-direct-page" id="directThisPageBtn" title="Let the AI Comedy Director write & direct this 5-panel page (~8s)">${ch.aiDirected ? '✨ Re-Direct Page' : '✨ Direct This Page'}</button>` : ''}
+            ${showDirectPageBtn ? `<button type="button" class="btn-direct-page" id="directThisPageBtn" title="Let the AI Comedy Director write & direct this page (~8s)">${ch.aiDirected ? '✨ Re-Direct Page' : '✨ Direct This Page'}</button>` : ''}
             <span class="page-folio">PAGE ${pageNum} / ${totalArcPages}</span>
           </div>
         </header>
-        <div class="comic-grid">${panelsHtml}</div>
+        <div class="comic-grid layout-${esc(layoutId)}">${gridInnerHtml}</div>
         ${isLastPage ? `<div class="cliffhanger-stamp">TO BE CONTINUED... NEXT TIME SOMEBODY OPENS THE EDITOR AT 2 AM</div>` : ''}
       </section>
     `;

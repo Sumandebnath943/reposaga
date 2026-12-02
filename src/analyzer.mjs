@@ -339,7 +339,6 @@ function selectChapterPanels(chapterCommits, chapterNumber, totalChapters, avgCh
       cast,
       actNum: chapterNumber,
       totalActs: totalChapters,
-      panelCount: chapterCommits.length >= 2 ? 5 : 4,
     },
     directorState
   );
@@ -544,18 +543,19 @@ export function analyzeRepository(inputPath) {
     .sort((a, b) => b.coChanges - a.coChanges || b.bondStrength - a.bondStrength)
     .slice(0, 4);
 
-  // Build deep context + iconic cast
+  // Build deep context + repo-adaptive cast & comedy genre
   const repoCtx = readLocalRepoContext(gitRoot);
   const worldPitch = StoryCraft.extractReadmePitch(repoCtx.readme, repoCtx.pkgDescription);
-  const cast = StoryCraft.buildStoryCast(authors, commits, worldName, repoCtx.readme);
+  const cast = StoryCraft.buildStoryCast(authors, commits, worldName, repoCtx.readme, repoCtx.frameworks, characters);
 
-  // Build chapters & comic panels
+  // Build chapters & variable-architecture comic pages
   const panelByCommit = new Map();
   const directorState = StoryCraft.createDirectorState();
   const chapters = rawChapters.map((ch, idx) => {
     const chNum = idx + 1;
-    const actMeta = StoryCraft.craftActTitle(idx, rawChapters.length, ch.commits, worldName, directorState.usedActTitles);
-    const panels = selectChapterPanels(ch.commits, chNum, rawChapters.length, avgChurn, worldName, directorState, cast);
+    const actMeta = StoryCraft.craftActTitle(idx, rawChapters.length, ch.commits, worldName, directorState.usedActTitles, cast.domain);
+    const episode = selectChapterPanels(ch.commits, chNum, rawChapters.length, avgChurn, worldName, directorState, cast);
+    const panels = episode.panels;
     for (const p of panels) {
       panelByCommit.set(p.commitHash, p.id);
     }
@@ -564,6 +564,7 @@ export function analyzeRepository(inputPath) {
     return {
       id: `chapter-${chNum}`,
       number: chNum,
+      layoutId: episode.layoutId,
       title: actMeta.title,
       subtitle: actMeta.subtitle,
       dateStart: ch.commits[0].dateLabel,
@@ -576,7 +577,7 @@ export function analyzeRepository(inputPath) {
   });
 
   const totalPanels = chapters.reduce((s, ch) => s + ch.panels.length, 0);
-  const { genre } = detectGenre(commits, totalAdded, totalDeleted);
+  const genre = cast.domain?.genreLabel || detectGenre(commits, totalAdded, totalDeleted).genre;
   const tagline = worldPitch || `How ${cast.builder.name} & ${cast.sidekick.name} built ${worldName} from scratch.`;
 
   const timeline = commits.map((c, idx) => ({

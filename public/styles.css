@@ -511,79 +511,142 @@ body {
 .btn-direct-page:disabled { opacity: 0.55; cursor: wait; }
 [data-theme="cyber"] .btn-direct-page { color: #DDD6FE; }
 
-/* Authentic 12-Column Multi-Row Comic Book Page Grids! */
+/* ======================================================
+   12 AUTHENTIC COMIC-BOOK PAGE ARCHITECTURES (Tight Ink Gutters!)
+   ====================================================== */
 .comic-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   align-items: stretch;
-  gap: 11px;
+  gap: 10px;
+  position: relative;
 }
 
 .comic-panel {
-  background: var(--comic-caption);
+  background: var(--ink);
   border: 3px solid var(--ink);
   display: flex;
   flex-direction: column;
   cursor: pointer;
   overflow: hidden;
+  position: relative;
   transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
 
 .comic-panel:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+  z-index: 4;
 }
+
+.panel-art-wrap { width: 100%; height: 100%; background: var(--ink); line-height: 0; display: flex; }
+
+.panel-scene-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.panel-scene-svg.shape-splash { aspect-ratio: 780 / 460; }
+.panel-scene-svg.shape-wide   { aspect-ratio: 760 / 300; }
+.panel-scene-svg.shape-cinema { aspect-ratio: 780 / 225; }
+.panel-scene-svg.shape-normal { aspect-ratio: 460 / 335; }
+.panel-scene-svg.shape-narrow { aspect-ratio: 320 / 335; }
+.panel-scene-svg.shape-tall   { aspect-ratio: 320 / 600; height: 100%; }
+.panel-scene-svg.shape-inset  { aspect-ratio: 280 / 205; }
+
+/* 1. Full-Page Poster Splash (1 panel) */
+.comic-grid.layout-splash_single .p1 { grid-column: span 12; }
+
+/* 2. Double Widescreen Showdown (2 panels) */
+.comic-grid.layout-double_widescreen .p1,
+.comic-grid.layout-double_widescreen .p2 { grid-column: span 12; }
+
+/* 3. 3-Tier Cinema Widescreen (3 panels) */
+.comic-grid.layout-three_cinema_tiers .p1,
+.comic-grid.layout-three_cinema_tiers .p2,
+.comic-grid.layout-three_cinema_tiers .p3 { grid-column: span 12; }
+
+/* 4. Slanted Manga Action Cuts (3 panels) */
+.comic-grid.layout-manga_diagonal_action .p1 { grid-column: span 12; }
+.comic-grid.layout-manga_diagonal_action .p2 {
+  grid-column: 1 / 7;
+  clip-path: polygon(0 0, 100% 0, 91% 100%, 0 100%);
+  margin-right: -18px;
+}
+.comic-grid.layout-manga_diagonal_action .p3 {
+  grid-column: 7 / 13;
+  clip-path: polygon(9% 0, 100% 0, 100% 100%, 0 100%);
+  margin-left: -18px;
+}
+
+/* 5. Floating Comic Inset Reaction Spread (3 panels: p2 floats over p1!) */
+.comic-grid.layout-inset_reaction_spread {
+  display: block;
+}
+.comic-grid.layout-inset_reaction_spread .inset-top-stage {
+  position: relative;
+  margin-bottom: 10px;
+}
+.comic-grid.layout-inset_reaction_spread .p2 {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  width: 31%;
+  min-width: 190px;
+  z-index: 6;
+  border-width: 4px;
+  box-shadow: 6px 6px 0 #121216, 0 12px 26px rgba(0, 0, 0, 0.35);
+  transform: rotate(1.4deg);
+}
+
+/* 6. Vertical Tower Left (Will Eisner 4-panel spread) */
+.comic-grid.layout-vertical_tower_left .p1 { grid-column: 1 / 5; grid-row: 1 / 3; }
+.comic-grid.layout-vertical_tower_left .p2 { grid-column: 5 / 13; grid-row: 1 / 2; }
+.comic-grid.layout-vertical_tower_left .p3 { grid-column: 5 / 9; grid-row: 2 / 3; }
+.comic-grid.layout-vertical_tower_left .p4 { grid-column: 9 / 13; grid-row: 2 / 3; }
+
+/* 7. Vertical Tower Right (4-panel spread) */
+.comic-grid.layout-vertical_tower_right .p1 { grid-column: 1 / 9; grid-row: 1 / 2; }
+.comic-grid.layout-vertical_tower_right .p2 { grid-column: 9 / 13; grid-row: 1 / 3; }
+.comic-grid.layout-vertical_tower_right .p3 { grid-column: 1 / 5; grid-row: 2 / 3; }
+.comic-grid.layout-vertical_tower_right .p4 { grid-column: 5 / 9; grid-row: 2 / 3; }
+
+/* 8. Asymmetric 4-Panel Quad */
+.comic-grid.layout-four_quad_dynamic .p1 { grid-column: span 7; }
+.comic-grid.layout-four_quad_dynamic .p2 { grid-column: span 5; }
+.comic-grid.layout-four_quad_dynamic .p3 { grid-column: span 5; }
+.comic-grid.layout-four_quad_dynamic .p4 { grid-column: span 7; }
+
+/* 9. 5-Panel Splash Top */
+.comic-grid.layout-asymmetric_five_top .p1 { grid-column: span 12; }
+.comic-grid.layout-asymmetric_five_top .p2 { grid-column: span 7; }
+.comic-grid.layout-asymmetric_five_top .p3 { grid-column: span 5; }
+.comic-grid.layout-asymmetric_five_top .p4 { grid-column: span 5; }
+.comic-grid.layout-asymmetric_five_top .p5 { grid-column: span 7; }
+
+/* 10. 5-Panel Center News Splash */
+.comic-grid.layout-asymmetric_five_mid .p1 { grid-column: span 7; }
+.comic-grid.layout-asymmetric_five_mid .p2 { grid-column: span 5; }
+.comic-grid.layout-asymmetric_five_mid .p3 { grid-column: span 12; }
+.comic-grid.layout-asymmetric_five_mid .p4 { grid-column: span 6; }
+.comic-grid.layout-asymmetric_five_mid .p5 { grid-column: span 6; }
+
+/* 11. 6-Panel Classic Calvin & Hobbes Comedy Grid */
+.comic-grid.layout-classic_six_comedy .comic-panel { grid-column: span 4; }
+
+/* 12. 6-Panel Mixed Graphic Spread */
+.comic-grid.layout-six_mix_spread .p1 { grid-column: span 12; }
+.comic-grid.layout-six_mix_spread .p2,
+.comic-grid.layout-six_mix_spread .p3,
+.comic-grid.layout-six_mix_spread .p4 { grid-column: span 4; }
+.comic-grid.layout-six_mix_spread .p5,
+.comic-grid.layout-six_mix_spread .p6 { grid-column: span 6; }
 
 .comic-panel.span-12, .comic-panel.wide { grid-column: span 12; }
 .comic-panel.span-7 { grid-column: span 7; }
 .comic-panel.span-6 { grid-column: span 6; }
 .comic-panel.span-5 { grid-column: span 5; }
 .comic-panel.span-4 { grid-column: span 4; }
-
-.panel-art-wrap { width: 100%; background: var(--ink); line-height: 0; flex-shrink: 0; }
-
-.panel-scene-svg {
-  width: 100%;
-  aspect-ratio: 460 / 340;
-  height: auto;
-  display: block;
-}
-
-.panel-scene-svg.shape-wide {
-  aspect-ratio: 760 / 310;
-}
-
-.panel-scene-svg.shape-narrow {
-  aspect-ratio: 320 / 340;
-}
-
-.panel-strip {
-  background: var(--comic-caption);
-  color: var(--text);
-  border-top: 2.5px solid var(--ink);
-  padding: 6px 9px;
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  flex: 1;
-}
-
-.panel-narration {
-  margin: 0;
-  font-family: var(--font-comic);
-  font-size: 0.82rem;
-  font-weight: 700;
-  line-height: 1.28;
-}
-
-.panel-meta {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  color: var(--muted);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
 
 .diff-add { color: var(--good); font-weight: 700; }
 .diff-del { color: var(--danger); font-weight: 700; }
@@ -777,6 +840,6 @@ body {
 @media (max-width: 820px) {
   .book-stage { grid-template-columns: 1fr; }
   .turn-btn { display: none; }
-  .comic-grid { grid-template-columns: 1fr; }
-  .comic-panel.span-12, .comic-panel.span-7, .comic-panel.span-6, .comic-panel.span-5, .comic-panel.span-4, .comic-panel.wide { grid-column: span 1; }
+  .comic-grid { grid-template-columns: 1fr !important; }
+  .comic-grid .comic-panel { grid-column: 1 / -1 !important; grid-row: auto !important; clip-path: none !important; margin: 0 !important; position: static !important; width: 100% !important; transform: none !important; }
 }
