@@ -376,6 +376,32 @@ body {
   max-width: 360px;
 }
 
+.arc-nav {
+  display: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -12px;
+  margin-bottom: 22px;
+}
+
+.arc-pill {
+  text-decoration: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 10px;
+  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.arc-pill:hover {
+  color: var(--text);
+  border-color: var(--muted);
+  background: var(--surface-subtle);
+}
+
 .view-section { display: none; }
 .view-section.active { display: block; }
 

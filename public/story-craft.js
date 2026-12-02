@@ -1,7 +1,9 @@
-// RepoSaga StoryCraft v2 — Crisp, Punchy, Zero-Truncation Comedy Narrative Engine
+// RepoSaga StoryCraft v3 — 10-Arc Graphic Novel Comedy Engine (32+ Non-Repeating Beats)
 // Works in both Browser (window.StoryCraft) and Node ESM!
 
 (function (global) {
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+
   function hashStr(s) {
     let h = 2166136261;
     for (let i = 0; i < s.length; i++) {
@@ -32,7 +34,6 @@
     return humanizeToken(noExt);
   }
 
-  // Prefer actual code/feature files over docs/assets when picking who speaks in a panel
   function pickBestSpeakers(filePaths, fallbackWorld) {
     if (!Array.isArray(filePaths) || filePaths.length === 0) return [fallbackWorld, null];
     const isBoring = (p) => /(readme|handoff|changelog|license|package-lock|yarn\.lock|\.md$|\.txt$|\.glb$|\.png$|\.jpg$|\.svg$|\.ico$)/i.test(p);
@@ -62,24 +63,21 @@
     return clean.split(/\s+/)[0] || 'The Creator';
   }
 
-  // Extract a crisp, natural, <= 28-char topic phrase (never cuts mid-word!)
   function extractTopic(rawSubject) {
     let s = String(rawSubject || '').split('\n')[0].trim();
     s = s.replace(/^merge pull request #\d+ from [^\s]+/i, 'a wild side-quest');
     s = s.replace(/^merge branch ['"]?([^'"]+)['"]?.*$/i, 'the $1 branch');
     s = s.replace(/^revert\s+["']?(.+?)["']?$/i, '$1');
     s = s.replace(/^(feat|fix|chore|refactor|style|docs|perf|test|build|ci|wip)(\([^)]*\))?:\s*/i, '');
-    // Strip "Milestone 7:" or "9n " prefix noise
     s = s.replace(/^milestone\s+\d+\s*[:—-]\s*/i, '');
     s = s.replace(/^(add|added|implement|implemented|create|created|update|updated|fix|fixed|remove|removed|delete|deleted|make|made)\s+/i, '');
-    // Take first clean clause before comma / paren / dash if long
     const clause = s.split(/[,(;—]|\s-\s/)[0].trim();
     if (clause.length >= 6) s = clause;
     s = s.replace(/[`*_#]/g, '').replace(/\s+/g, ' ').trim();
     if (!s || s.length < 3 || /^initial commit$/i.test(s)) return 'the grand plan';
-    if (s.length <= 30) return s;
-    const cut = s.slice(0, 30).replace(/\s+\S*$/, '').trim();
-    return cut.length >= 6 ? cut : s.slice(0, 28);
+    if (s.length <= 28) return s;
+    const cut = s.slice(0, 28).replace(/\s+\S*$/, '').trim();
+    return cut.length >= 6 ? cut : s.slice(0, 26);
   }
 
   function formatClock(commit) {
@@ -116,16 +114,16 @@
     if (c.isLateNight) return 'LATE_NIGHT_DELUSION';
     if (c.isFix && churn <= 30) return 'TINY_PANIC_FIX';
     if (c.isFix) return 'BOSS_BUG';
-    if (/\b(css|style|ui|theme|color|layout|pixel|anim|sprite|visual|design|font|dark|glow|look|shadow|glass|water|tree|street|polish)\b/.test(lower)) return 'GLOW_UP';
+    if (/\b(css|style|ui|theme|color|layout|pixel|anim|sprite|visual|design|font|dark|glow|look|shadow|glass|water|tree|street|polish|hud|bar|sky)\b/.test(lower)) return 'GLOW_UP';
     if (c.isRefactor || ((c.added || 0) > 400 && (c.deleted || 0) > 250)) return 'REWRITE_MADNESS';
-    if ((c.added || 0) >= 600) return 'MEGA_DROP';
-    if (/\b(test|spec|check|lint|type)\b/.test(lower)) return 'SAFETY_NET';
+    if ((c.added || 0) >= 500) return 'MEGA_DROP';
+    if (/\b(test|spec|check|lint|type|perf|fast|optimi|speed)\b/.test(lower)) return 'SAFETY_NET';
     return 'ADVENTURE_BEAT';
   }
 
   const BEAT_TO_SCENE = {
     GENESIS_DREAM: 'GENESIS',
-    MEGA_DROP: 'CHAPTER_CLIMAX',
+    MEGA_DROP: 'REFACTOR_STORM',
     GLOW_UP: 'CHAPTER_CLIMAX',
     LATE_NIGHT_DELUSION: 'MIDNIGHT_OIL',
     BOSS_BUG: 'BOSS_FIGHT',
@@ -148,8 +146,7 @@
     const seed = hashStr((commit.shortHash || '') + topic + ctx.panelIndex);
     const clock = formatClock(commit);
 
-    // Every narrator box is <= 44 chars so it NEVER truncates with "..."!
-    // Every dialogue line is punchy and completes its full joke!
+    // 32+ non-repeating comic beats so even a 10-arc (25+ panel) epic stays fresh!
     const templates = {
       GENESIS_DREAM: [
         {
@@ -195,6 +192,16 @@
           line2: `I'm impressed—and slightly terrified.`,
           caption: `${ctx.worldName} leveled up overnight thanks to "${topic}".`,
         },
+        {
+          id: 'mega3',
+          narrator: `SOMEBODY LOCKED IN AND REFUSED TO BLINK.`,
+          sfx: 'BOOM!',
+          badge: 'MEGA DROP',
+          headline: `Unstoppable Momentum`,
+          line1: `Stand back—dropping "${topic}" right now!`,
+          line2: `Wait, you built ALL of that today?!`,
+          caption: `${creator} unleashed a massive new chapter with "${topic}".`,
+        },
       ],
 
       GLOW_UP: [
@@ -218,6 +225,26 @@
           line2: `Finally—we're ready for the premiere!`,
           caption: `Fresh polish from ${creator} made "${topic}" pop off the screen.`,
         },
+        {
+          id: 'glow3',
+          narrator: `SUDDENLY, THE ART BUDGET TRIPLED.`,
+          sfx: 'FLASH!',
+          badge: 'REDESIGN',
+          headline: `Main-Character Energy`,
+          line1: `Gave "${topic}" the VIP treatment!`,
+          line2: `Look at those pixels—cinema!`,
+          caption: `${creator} dialed up the craft with "${topic}".`,
+        },
+        {
+          id: 'glow4',
+          narrator: `NO UGLY CORNERS ALLOWED IN ${world.toUpperCase()}!`,
+          sfx: 'SPARKLE!',
+          badge: 'POLISH',
+          headline: `Detail Obsession`,
+          line1: `Tweaked "${topic}" by two pixels. Perfection.`,
+          line2: `Nobody else sees it, yet I respect it.`,
+          caption: `${creator} tuned every detail of "${topic}" to perfection.`,
+        },
       ],
 
       LATE_NIGHT_DELUSION: [
@@ -240,6 +267,26 @@
           line1: `No sleep until "${topic}" works!`,
           line2: `That's cup four... hang in there!`,
           caption: `Late-night inspiration struck ${creator} to pull off "${topic}".`,
+        },
+        {
+          id: 'night3',
+          narrator: `${clock}. "JUST ONE MORE MINUTE..."`,
+          sfx: 'ZZZAP!',
+          badge: 'NIGHT OWL',
+          headline: `The 2 AM Genius Hour`,
+          line1: `Trust me—"${topic}" makes total sense at ${clock}!`,
+          line2: `Future us is gonna have questions.`,
+          caption: `${creator} refused to log off until "${topic}" landed.`,
+        },
+        {
+          id: 'night4',
+          narrator: `${clock}. ONLY OWLS & CODERS AWAKE.`,
+          sfx: 'SIP!',
+          badge: 'LATE SHIFT',
+          headline: `Nocturnal Magic`,
+          line1: `Finished "${topic}" before dawn!`,
+          line2: `Legendary. Now please close the laptop.`,
+          caption: `Under glowing monitors at ${clock}, ${creator} shipped "${topic}".`,
         },
       ],
 
@@ -274,6 +321,16 @@
           line2: `Act natural—nobody saw a thing.`,
           caption: `${creator} hunted down the gremlin messing with "${topic}".`,
         },
+        {
+          id: 'bug4',
+          narrator: `IT WORKED ON MY MACHINE! UNTIL NOW.`,
+          sfx: 'WHACK!',
+          badge: 'GLITCH DUEL',
+          headline: `Squash & Roll`,
+          line1: `Caught the sneaky bug in "${topic}"!`,
+          line2: `Wait—did we check the other corner too?`,
+          caption: `${creator} cornered a stubborn glitch inside "${topic}".`,
+        },
       ],
 
       TINY_PANIC_FIX: [
@@ -286,6 +343,16 @@
           line1: `Tiny slip in "${topic}". Fixed it fast!`,
           line2: `Your secret is safe. Mostly.`,
           caption: `${creator} pulled off a lightning-quick rescue on "${topic}".`,
+        },
+        {
+          id: 'tiny2',
+          narrator: `ONE STUBBORN LINE. MAXIMUM DRAMA.`,
+          sfx: 'ZING!',
+          badge: 'CLUTCH FIX',
+          headline: `Surgical Precision`,
+          line1: `THAT was what broke "${topic}"?!`,
+          line2: `Classic. Let's never speak of it again.`,
+          caption: `One surgical tweak by ${creator} saved "${topic}".`,
         },
       ],
 
@@ -310,6 +377,16 @@
           line2: `Everything is floating!! Good luck!`,
           caption: `${creator} fearlessly reshaped "${topic}" mid-flight.`,
         },
+        {
+          id: 'rew3',
+          narrator: `BLUEPRINTS TORN UP. ROUND TWO BEGINS!`,
+          sfx: 'CRACK!',
+          badge: 'REBOOT',
+          headline: `Bigger, Faster, Cleaner`,
+          line1: `We can do "${topic}" ten times smarter!`,
+          line2: `Hold my coffee—I'm grabbing a helmet!`,
+          caption: `${creator} tore up the first draft to supercharge "${topic}".`,
+        },
       ],
 
       THANOS_DELETE: [
@@ -322,6 +399,16 @@
           line1: `Bye, dead weight! "${topic}" travels light.`,
           line2: `Wait—am I safe?! Tell me I'm safe!`,
           caption: `${creator} fearlessly swept away old baggage around "${topic}".`,
+        },
+        {
+          id: 'del2',
+          narrator: `SPRING CLEANING WITH A CHAINSAW.`,
+          sfx: 'POOF!',
+          badge: 'TRIMMED',
+          headline: `Vanished Into Thin Air`,
+          line1: `Trimmed the clutter out of "${topic}"!`,
+          line2: `So much room for activities now!`,
+          caption: `${creator} ruthlessly pruned old weight from "${topic}".`,
         },
       ],
 
@@ -349,6 +436,16 @@
           line2: `Finally, some peace and quiet!`,
           caption: `${creator} reinforced ${ctx.worldName} around "${topic}".`,
         },
+        {
+          id: 'safe2',
+          narrator: `TURBO BOOSTERS ENGAGED!`,
+          sfx: 'NYOOM!',
+          badge: 'TURBO',
+          headline: `Need for Speed`,
+          line1: `Tuned "${topic}"—watch how smooth it flies!`,
+          line2: `Whoa, my cape is flapping!`,
+          caption: `${creator} tuned "${topic}" for silky-smooth performance.`,
+        },
       ],
 
       FINALE_LAUNCH: [
@@ -360,7 +457,7 @@
           headline: `Mission Accomplished`,
           line1: `"${topic}" is LIVE! Pop the confetti!`,
           line2: `Zero fires?! We really pulled it off!`,
-          caption: `What a ride—${creator} capped this chapter with "${topic}".`,
+          caption: `What a ride—${creator} capped this saga with "${topic}".`,
         },
       ],
 
@@ -405,6 +502,66 @@
           line2: `Look at us—actually looking like pros!`,
           caption: `${creator} kept the streak alive with "${topic}".`,
         },
+        {
+          id: 'adv5',
+          narrator: `NEW CHARACTER ENTERED THE ARENA!`,
+          sfx: 'TA-DA!',
+          badge: 'NEW ALLY',
+          headline: `Expanding the Cast`,
+          line1: `Say hello to "${topic}"!`,
+          line2: `Ooh, this changes everything!`,
+          caption: `${ctx.worldName} grew richer as ${creator} brought in "${topic}".`,
+        },
+        {
+          id: 'adv6',
+          narrator: `WAIT A SECOND—IT ACTUALLY CLICKED!`,
+          sfx: 'CLICK!',
+          badge: 'BREAKTHROUGH',
+          headline: `Pieces Falling Into Place`,
+          line1: `Hooked up "${topic}" on the first try!`,
+          line2: `First try?! Buy a lottery ticket!`,
+          caption: `Everything clicked into place as ${creator} wired up "${topic}".`,
+        },
+        {
+          id: 'adv7',
+          narrator: `ANOTHER SIDE-QUEST BECOMES MAIN PLOT.`,
+          sfx: 'SWOOSH!',
+          badge: 'SIDE QUEST',
+          headline: `The Detour That Worked`,
+          line1: `Got distracted and built "${topic}"!`,
+          line2: `Best distraction we've had all month.`,
+          caption: `A playful detour by ${creator} gifted ${ctx.worldName} "${topic}".`,
+        },
+        {
+          id: 'adv8',
+          narrator: `THE CROWD GOES WILD!`,
+          sfx: 'WOO!',
+          badge: 'CROWD PLEASER',
+          headline: `Fan Favorite Drop`,
+          line1: `Everyone asked for "${topic}"—here it is!`,
+          line2: `Standing ovation from the whole team!`,
+          caption: `${creator} delivered a crowd-pleasing upgrade with "${topic}".`,
+        },
+        {
+          id: 'adv9',
+          narrator: `DEEP IN THE WORKSHOP, SPARKS FLEW...`,
+          sfx: 'BZZT!',
+          badge: 'INVENTION',
+          headline: `Mad Scientist Hour`,
+          line1: `Beheld my latest gadget: "${topic}"!`,
+          line2: `Does it explode? No? Then I love it!`,
+          caption: `${creator} tinkered up a clever upgrade for "${topic}".`,
+        },
+        {
+          id: 'adv10',
+          narrator: `THE FINAL STRETCH IS IN SIGHT!`,
+          sfx: 'DASH!',
+          badge: 'SPRINT',
+          headline: `Eyes on the Prize`,
+          line1: `One step closer—"${topic}" is locked in!`,
+          line2: `Keep pushing, we're almost there!`,
+          caption: `${creator} kept the sprint rolling with "${topic}".`,
+        },
       ],
     };
 
@@ -424,47 +581,59 @@
     };
   }
 
-  function craftActTitle(actIdx, totalActs, commits, worldName) {
+  // Distinct, escalating Arc Titles for up to 12 full Comic Arcs!
+  const ARC_FLAVORS = [
+    { name: 'THE RISING SPARK', sub: 'Early experiments start catching real momentum' },
+    { name: 'INTO THE WILD', sub: 'New features multiply faster than anyone planned' },
+    { name: 'PLOT TWIST VALLEY', sub: 'Unexpected detours that somehow made it better' },
+    { name: 'THE WORKSHOP MONTAGE', sub: 'Sparks flying, ideas clicking into place' },
+    { name: 'THE TURNING POINT', sub: 'When a side project starts feeling unstoppable' },
+    { name: 'CHAOS & COFFEE', sub: 'Bold bets, late nights, and fearless tweaks' },
+    { name: 'THE GLOW-UP ARC', sub: 'Sharpening the look, feel, and magic' },
+    { name: 'THE FINAL GAUNTLET', sub: 'Last-minute surprises before the finish line' },
+    { name: 'ALL HANDS ON DECK', sub: 'Pulling every thread together for launch' },
+    { name: 'BEYOND THE HORIZON', sub: 'Pushing past the original dream' },
+  ];
+
+  function craftActTitle(actIdx, totalActs, commits, worldName, usedActTitles = new Set()) {
     const short = shortWorld(worldName).toUpperCase();
+    const roman = ROMAN[actIdx] || String(actIdx + 1);
     const fixes = commits.filter((c) => c.isFix).length;
     const nights = commits.filter((c) => c.isLateNight).length;
     const deleted = commits.reduce((s, c) => s + (c.deleted || 0), 0);
     const added = commits.reduce((s, c) => s + (c.added || 0), 0);
-    const roman = ['I', 'II', 'III', 'IV', 'V', 'VI'][actIdx] || String(actIdx + 1);
 
     if (actIdx === 0) {
       return {
-        title: `ACT I: WELCOME TO ${short}`,
+        title: `ARC ${roman}: WELCOME TO ${short}`,
         subtitle: 'Big dreams, bold experiments, and the first spark of magic',
       };
     }
     if (actIdx === totalActs - 1) {
       return {
-        title: `ACT ${roman}: THE GRAND SHOWDOWN`,
+        title: `ARC ${roman}: THE GRAND SHOWDOWN`,
         subtitle: 'Everything clicks together—with just enough chaos to keep it thrilling',
       };
     }
-    if (deleted > added * 0.9 && deleted > 120) {
-      return {
-        title: `ACT ${roman}: THE GREAT DECLUTTERING`,
-        subtitle: 'Old ideas vanished so the real hero could shine',
-      };
+
+    // Use dynamic thematic arc titles without repeating them!
+    if (deleted > added * 0.9 && deleted > 100 && !usedActTitles.has('declutter')) {
+      usedActTitles.add('declutter');
+      return { title: `ARC ${roman}: THE GREAT DECLUTTERING`, subtitle: 'Old ideas vanished so the real hero could shine' };
     }
-    if (fixes >= Math.max(2, Math.ceil(commits.length * 0.35))) {
-      return {
-        title: `ACT ${roman}: REVENGE OF THE GLITCHES`,
-        subtitle: 'Just when it seemed safe, the bugs fought back',
-      };
+    if (fixes >= 2 && !usedActTitles.has('glitches')) {
+      usedActTitles.add('glitches');
+      return { title: `ARC ${roman}: REVENGE OF THE GLITCHES`, subtitle: 'Just when it seemed safe, the bugs fought back' };
     }
-    if (nights >= 2) {
-      return {
-        title: `ACT ${roman}: AFTER-HOURS MADNESS`,
-        subtitle: 'Late-night plots, questionable sleep schedules, brilliant twists',
-      };
+    if (nights >= 2 && !usedActTitles.has('midnight')) {
+      usedActTitles.add('midnight');
+      return { title: `ARC ${roman}: AFTER-HOURS MADNESS`, subtitle: 'Late-night plots, questionable sleep schedules, brilliant twists' };
     }
+
+    const flavor = ARC_FLAVORS[(actIdx - 1) % ARC_FLAVORS.length];
     return {
-      title: `ACT ${roman}: ESCALATING CHAOS`,
-      subtitle: 'Bigger stakes, bolder twists, and zero signs of slowing down',
+      title: `ARC ${roman}: ${flavor.name}`,
+      subtitle: flavor.sub,
     };
   }
 

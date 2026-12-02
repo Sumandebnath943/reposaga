@@ -67,6 +67,21 @@
     // Slim Timeline
     renderTimeline(story);
 
+    // Clean Arc Jump Bar (for 4+ arcs)
+    const arcNav = $('#arcNav');
+    if (arcNav) {
+      const chs = story.chapters || [];
+      if (chs.length >= 4) {
+        arcNav.style.display = 'flex';
+        arcNav.innerHTML = chs
+          .map((ch, i) => `<a class="arc-pill" href="#${esc(ch.id)}" title="${esc(ch.title)}">Arc ${['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'][i] || i + 1}</a>`)
+          .join('');
+      } else {
+        arcNav.style.display = 'none';
+        arcNav.innerHTML = '';
+      }
+    }
+
     // Printed Comic Book Pages
     const chaptersEl = $('#chaptersContainer');
     chaptersEl.innerHTML = (story.chapters || [])

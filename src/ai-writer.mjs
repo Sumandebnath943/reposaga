@@ -113,11 +113,11 @@ function extractJsonObject(text) {
   return JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
 }
 
-async function callChatCompletion(config, messages, maxTokens = 2600) {
+async function callChatCompletion(config, messages, maxTokens = 6000) {
   const { url, headers, model } = resolveEndpoint(config);
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 55000);
+  const timeout = setTimeout(() => controller.abort(), 75000);
 
   try {
     const res = await fetch(url, {
@@ -265,7 +265,7 @@ Return ONLY valid JSON matching this exact schema:
       { role: 'system', content: systemPrompt },
       { role: 'user', content: `Script the comic book for this repository:\n${JSON.stringify(digest)}` },
     ],
-    2800
+    6000
   );
 
   const script = extractJsonObject(content);

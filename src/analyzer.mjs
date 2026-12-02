@@ -167,46 +167,47 @@ function getCurrentTrackedFiles(repoPath) {
 
 function detectChapters(commits) {
   if (commits.length === 0) return [];
-  if (commits.length <= 6) {
+  if (commits.length <= 4) {
     return [{ commits, reason: 'origin' }];
   }
 
-  // Compute day gaps
-  const targetChapters = Math.min(6, Math.max(2, Math.ceil(commits.length / 18)));
-  const splitIndices = new Set([0]);
+  // Target 10 epic Story Arcs for any repo with 20+ commits (up to 12 for huge repos!)
+  const desiredArcs = commits.length >= 20
+    ? Math.min(12, Math.max(10, Math.round(commits.length / 15)))
+    : Math.max(2, Math.min(10, Math.floor(commits.length / 2)));
 
-  // Split on tags or large time gaps (> 10 days)
-  const TEN_DAYS = 10 * 24 * 60 * 60 * 1000;
+  const splitIndices = new Set([0]);
+  const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
   for (let i = 1; i < commits.length; i++) {
     const gap = commits[i].timestamp - commits[i - 1].timestamp;
-    if (gap > TEN_DAYS && i - Math.max(...splitIndices) >= 3) {
+    if (gap > THREE_DAYS && i - Math.max(...splitIndices) >= 2) {
       splitIndices.add(i);
-    } else if (commits[i - 1].tags.length > 0 && i - Math.max(...splitIndices) >= 4) {
+    } else if (commits[i - 1].tags.length > 0 && i - Math.max(...splitIndices) >= 2) {
       splitIndices.add(i);
     }
   }
 
   let splits = Array.from(splitIndices).sort((a, b) => a - b);
 
-  // If too many chapters, keep the largest gaps + evenly spaced
-  if (splits.length > 6) {
+  // If too many natural gaps, keep the most dramatic boundaries up to desiredArcs
+  if (splits.length > desiredArcs) {
     const scored = splits.slice(1).map((idx) => ({
       idx,
       score:
         (commits[idx].timestamp - commits[idx - 1].timestamp) +
-        (commits[idx - 1].tags.length > 0 ? TEN_DAYS * 3 : 0),
+        (commits[idx - 1].tags.length > 0 ? THREE_DAYS * 5 : 0),
     }));
     scored.sort((a, b) => b.score - a.score);
-    splits = [0, ...scored.slice(0, 5).map((s) => s.idx).sort((a, b) => a - b)];
+    splits = [0, ...scored.slice(0, desiredArcs - 1).map((s) => s.idx).sort((a, b) => a - b)];
   }
 
-  // If only 1 chapter and enough commits, split into 3-4 acts
-  if (splits.length === 1 && commits.length >= 10) {
-    const acts = Math.min(4, Math.max(2, Math.round(commits.length / 8)));
+  // If fewer than desiredArcs, subdivide evenly so the comic reaches full 10-arc length!
+  if (splits.length < desiredArcs) {
     splits = [];
-    for (let a = 0; a < acts; a++) {
-      splits.push(Math.floor((a * commits.length) / acts));
+    for (let a = 0; a < desiredArcs; a++) {
+      splits.push(Math.floor((a * commits.length) / desiredArcs));
     }
+    splits = Array.from(new Set(splits)).sort((a, b) => a - b);
   }
 
   const chapters = [];
@@ -602,9 +603,10 @@ export function analyzeRepository(inputPath) {
   // Build chapters & comic panels
   const panelByCommit = new Map();
   const usedTemplates = new Set();
+  const usedActTitles = new Set();
   const chapters = rawChapters.map((ch, idx) => {
     const chNum = idx + 1;
-    const actMeta = StoryCraft.craftActTitle(idx, rawChapters.length, ch.commits, worldName);
+    const actMeta = StoryCraft.craftActTitle(idx, rawChapters.length, ch.commits, worldName, usedActTitles);
     const panels = selectChapterPanels(ch.commits, chNum, rawChapters.length, avgChurn, worldName, usedTemplates);
     for (const p of panels) {
       panelByCommit.set(p.commitHash, p.id);

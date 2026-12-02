@@ -66,7 +66,7 @@
     const headers = { Accept: 'application/vnd.github+json' };
     const [repoRes, commitsRes] = await Promise.all([
       fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}`, { headers }),
-      fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/commits?per_page=30`, { headers }),
+      fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/commits?per_page=100`, { headers }),
     ]);
 
     if (!repoRes.ok) {
@@ -85,17 +85,18 @@
     // Chronological order (oldest -> newest among fetched window)
     const ordered = rawList.slice().reverse();
 
-    // Pick up to 8 key commits to fetch file diff details (keeps API usage tiny!)
+    // Pick up to 12 spread-out key commits for file-diff details (keeps GitHub API usage ~14 calls/repo)
     const keyIndices = new Set([0, ordered.length - 1]);
+    const step = Math.max(1, Math.floor(ordered.length / 10));
+    for (let i = 0; i < ordered.length && keyIndices.size < Math.min(10, ordered.length); i += step) {
+      keyIndices.add(i);
+    }
     ordered.forEach((c, idx) => {
       const msg = (c.commit?.message || '').split('\n')[0].toLowerCase();
-      if (keyIndices.size < 8 && /\b(fix|bug|revert|refactor|rewrite|release|v\d+\.\d+|init|delete|remove)\b/.test(msg)) {
+      if (keyIndices.size < 12 && /\b(fix|bug|revert|refactor|rewrite|release|v\d+\.\d+|delete|remove)\b/.test(msg)) {
         keyIndices.add(idx);
       }
     });
-    for (let i = 0; i < ordered.length && keyIndices.size < Math.min(8, ordered.length); i += Math.max(1, Math.floor(ordered.length / 6))) {
-      keyIndices.add(i);
-    }
 
     const detailMap = new Map();
     await Promise.all(
@@ -146,8 +147,8 @@
       };
     });
 
-    // Split into 2-3 Acts
-    const actCount = commits.length >= 12 ? 3 : commits.length >= 5 ? 2 : 1;
+    // Split into up to 10 epic Story Arcs!
+    const actCount = commits.length >= 20 ? 10 : Math.max(1, Math.min(10, Math.ceil(commits.length / 2.5)));
     const rawChapters = [];
     for (let a = 0; a < actCount; a++) {
       const start = Math.floor((a * commits.length) / actCount);
@@ -273,19 +274,36 @@
 
     const panelByCommit = new Map();
     const usedTemplates = new Set();
+    const usedActTitles = new Set();
     let globalPanelIdx = 0;
+    const castFallbackPaths = characters.map((c) => c.path);
 
     const chapters = rawChapters.map((chCommits, chIdx) => {
       const chNum = chIdx + 1;
-      const detailed = chCommits.filter((c) => c.files.length > 0);
-      const pool = detailed.length > 0 ? detailed : chCommits;
-      const picked = pool.slice(0, Math.min(3, pool.length));
-      if (chNum === rawChapters.length && !picked.includes(chCommits[chCommits.length - 1])) {
-        picked[picked.length - 1] = chCommits[chCommits.length - 1];
-      }
+      // Pick 2-3 varied commits per arc (prioritizing detailed commits + biggest/interesting ones)
+      const scored = chCommits.map((c, idx) => ({
+        c,
+        idx,
+        score: (c.files.length > 0 ? 50 : 0) + (c.isFix || c.isRevert || c.isLateNight || c.isRefactor ? 20 : 0) + Math.sqrt(c.churn || 1),
+      }));
+      scored.sort((a, b) => b.score - a.score);
+      const desired = chCommits.length >= 3 ? (chIdx === 0 || chIdx === rawChapters.length - 1 ? 3 : 2) : chCommits.length;
+      const chosenSet = new Set(scored.slice(0, desired).map((s) => s.idx));
+      if (chNum === 1) chosenSet.add(0);
+      if (chNum === rawChapters.length) chosenSet.add(chCommits.length - 1);
+      const picked = Array.from(chosenSet)
+        .sort((a, b) => a - b)
+        .slice(0, 3)
+        .map((i) => chCommits[i]);
 
       const panels = picked.map((c, pIdx) => {
-        const topFiles = c.files.slice(0, 3).map((f) => f.path);
+        let topFiles = c.files.slice(0, 3).map((f) => f.path);
+        if (topFiles.length === 0 && castFallbackPaths.length > 0) {
+          // Rotate real cast characters from the repo so every panel stars authentic files!
+          const a = castFallbackPaths[(globalPanelIdx) % castFallbackPaths.length];
+          const b = castFallbackPaths[(globalPanelIdx + 1) % castFallbackPaths.length];
+          topFiles = b && b !== a ? [a, b] : [a];
+        }
         const isFirstPanel = chNum === 1 && pIdx === 0;
         const isFinalPanel = chNum === rawChapters.length && pIdx === picked.length - 1;
 
@@ -331,7 +349,7 @@
         };
       });
 
-      const actMeta = global.StoryCraft.craftActTitle(chIdx, rawChapters.length, chCommits, worldName);
+      const actMeta = global.StoryCraft.craftActTitle(chIdx, rawChapters.length, chCommits, worldName, usedActTitles);
       return {
         id: `chapter-${chNum}`,
         number: chNum,
@@ -392,7 +410,7 @@
   }
 
   // Direct browser-side AI call for GitHub Pages static hosting (OpenRouter supports CORS!)
-  async function callBrowserAi(config, messages, maxTokens = 2600) {
+  async function callBrowserAi(config, messages, maxTokens = 6000) {
     const provider = config.provider || 'openrouter';
     let url = 'https://openrouter.ai/api/v1/chat/completions';
     const headers = { 'Content-Type': 'application/json' };
