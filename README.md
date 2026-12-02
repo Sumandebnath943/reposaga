@@ -1,25 +1,22 @@
 # RepoSaga — Explain It Like My Repo
 
-Turn any local Git repository into a printed-style **interactive comic book & timeline**, powered by a **cel-shaded Procedural SVG Comic Art Engine** + optional **Free AI Comic Writer** (OpenRouter `:free`, Cloudflare Workers AI, or 100% local Ollama).
+Turn any Git repository into an illustrated **graphic-novel comic book**, powered by a **cel-shaded Procedural SVG Comic Engine** + optional **Free AI Comic Writer** (OpenRouter `:free`, Cloudflare Workers AI, or local Ollama).
 
-## Quick Start
+- **Live Web App (GitHub Pages):** https://sumandebnath943.github.io/reposaga/ *(paste any public `owner/repo` right in the browser!)*
+- **Local Mode (Private/Local Repos + `.env`):**
 
 ```powershell
 cd D:\project\reposaga
-
-# Launch the interactive comic app (http://127.0.0.1:4173)
 node bin/reposaga.mjs
-
-# Preload a specific local Git repository
-node bin/reposaga.mjs D:\path\to\your-repo
-
-# Export a single self-contained offline HTML comic book
-node bin/reposaga.mjs D:\path\to\your-repo --export my-repo-saga.html
 ```
 
-## Optional Free AI Comic Writer
-Click **✨ AI Writer** in the top toolbar to connect a free AI scriptwriter that reads your actual commit history and writes custom comic titles, narrator boxes, two-character banter, SFX, and character bios:
-- **OpenRouter (`:free`)**: 50 free requests/day, no credit card needed (`openrouter/free`, `meta-llama/llama-3.3-70b-instruct:free`, `qwen/qwen3-coder:free`).
-- **Cloudflare Workers AI**: 10,000 free Neurons/day (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`).
-- **Ollama (Local & Unlimited)**: Runs locally on `http://127.0.0.1:11434/v1` with zero API keys.
-- **Custom OpenAI-Compatible Endpoint**: Works with LM Studio, vLLM, or any OpenAI-format API.
+## Using Your Free OpenRouter API Key (`.env`)
+1. Open `D:\project\reposaga\.env` (already gitignored so your key is never pushed).
+2. Paste your key:
+   ```env
+   OPENROUTER_API_KEY=sk-or-v1-your-key-here
+   OPENROUTER_MODEL=openrouter/free
+   ```
+3. Click **✨ AI Writer → ✨ Script Comic with AI** in the app (no server restart needed!).
+
+On GitHub Pages, you can also paste your OpenRouter key directly in the **✨ AI Writer** modal (saved only in your browser's `localStorage`).

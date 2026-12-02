@@ -1,0 +1,568 @@
+// RepoSaga Browser-Side Public GitHub Analyzer + Static Demo Fallback + Direct OpenRouter AI Client
+// Enables RepoSaga to run 100% statically on GitHub Pages with zero backend!
+
+(function (global) {
+  function hashString(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h >>> 0);
+  }
+
+  function basename(p) {
+    return String(p || '').split(/[\\/]/).pop() || 'file';
+  }
+
+  function extname(p) {
+    const b = basename(p);
+    const idx = b.lastIndexOf('.');
+    return idx > 0 ? b.slice(idx).toLowerCase() : '';
+  }
+
+  function truncate(text, max) {
+    if (!text) return '';
+    return text.length > max ? text.slice(0, max - 1) + '…' : text;
+  }
+
+  function toRoman(n) {
+    return ['I', 'II', 'III', 'IV', 'V', 'VI'][n - 1] || String(n);
+  }
+
+  function classifyArchetype(filePath) {
+    const lower = filePath.toLowerCase();
+    const base = basename(lower);
+    const ext = extname(lower);
+    if (base.includes('test') || base.includes('spec')) return { role: 'Test Sentinel', icon: 'shield', color: '#2B8A3E' };
+    if (['.css', '.scss', '.sass', '.less'].includes(ext)) return { role: 'Style Artist', icon: 'brush', color: '#D6336C' };
+    if (['.tsx', '.jsx', '.vue', '.svelte', '.html'].includes(ext)) return { role: 'UI Illusionist', icon: 'wand', color: '#1C7ED6' };
+    if (['.sql', '.prisma', '.graphql'].includes(ext) || lower.includes('schema')) return { role: 'Data Vault-Keeper', icon: 'vault', color: '#7048E8' };
+    if (['.json', '.yaml', '.yml', '.toml'].includes(ext) || base.includes('config')) return { role: 'Config Architect', icon: 'gear', color: '#E67700' };
+    if (['.md', '.mdx', '.txt'].includes(ext)) return { role: 'Lore Chronicler', icon: 'scroll', color: '#5C940D' };
+    if (['.py', '.go', '.rs', '.java', '.cs', '.rb', '.cpp', '.c'].includes(ext)) return { role: 'Backend Knight', icon: 'sword', color: '#C92A2A' };
+    if (['.ts', '.js', '.mjs', '.cjs'].includes(ext)) return { role: 'Core Weaver', icon: 'spark', color: '#1971C2' };
+    return { role: 'Mystery Artifact', icon: 'orb', color: '#495057' };
+  }
+
+  function parseGitHubRef(input) {
+    const trimmed = String(input || '').trim();
+    if (!trimmed) return null;
+    // Ignore Windows drive paths or relative paths
+    if (/^[a-zA-Z]:[\\/]/.test(trimmed) || trimmed.startsWith('.') || trimmed.startsWith('/') || trimmed.includes('\\')) {
+      return null;
+    }
+    const urlMatch = trimmed.match(/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git|\/|$)/i);
+    if (urlMatch) return { owner: urlMatch[1], repo: urlMatch[2] };
+    const slugMatch = trimmed.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/);
+    if (slugMatch) return { owner: slugMatch[1], repo: slugMatch[2] };
+    return null;
+  }
+
+  async function analyzeGitHubRepo(input) {
+    const ref = parseGitHubRef(input);
+    if (!ref) throw new Error('Enter a GitHub repo like "owner/repo" or "https://github.com/owner/repo".');
+
+    const headers = { Accept: 'application/vnd.github+json' };
+    const [repoRes, commitsRes] = await Promise.all([
+      fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}`, { headers }),
+      fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/commits?per_page=30`, { headers }),
+    ]);
+
+    if (!repoRes.ok) {
+      if (repoRes.status === 404) throw new Error(`GitHub repo not found (or private): ${ref.owner}/${ref.repo}`);
+      if (repoRes.status === 403) throw new Error('GitHub public API rate limit reached (60 req/hr). Try again shortly or run locally.');
+      throw new Error(`GitHub API error (${repoRes.status})`);
+    }
+    if (!commitsRes.ok) throw new Error(`Could not load commits (${commitsRes.status})`);
+
+    const repoInfo = await repoRes.json();
+    const rawList = await commitsRes.json();
+    if (!Array.isArray(rawList) || rawList.length === 0) {
+      throw new Error('This repository has no commits.');
+    }
+
+    // Chronological order (oldest -> newest among fetched window)
+    const ordered = rawList.slice().reverse();
+
+    // Pick up to 8 key commits to fetch file diff details (keeps API usage tiny!)
+    const keyIndices = new Set([0, ordered.length - 1]);
+    ordered.forEach((c, idx) => {
+      const msg = (c.commit?.message || '').split('\n')[0].toLowerCase();
+      if (keyIndices.size < 8 && /\b(fix|bug|revert|refactor|rewrite|release|v\d+\.\d+|init|delete|remove)\b/.test(msg)) {
+        keyIndices.add(idx);
+      }
+    });
+    for (let i = 0; i < ordered.length && keyIndices.size < Math.min(8, ordered.length); i += Math.max(1, Math.floor(ordered.length / 6))) {
+      keyIndices.add(i);
+    }
+
+    const detailMap = new Map();
+    await Promise.all(
+      Array.from(keyIndices).map(async (idx) => {
+        const sha = ordered[idx].sha;
+        try {
+          const r = await fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/commits/${sha}`, { headers });
+          if (r.ok) detailMap.set(sha, await r.json());
+        } catch {
+          // ignore individual detail failure
+        }
+      })
+    );
+
+    const commits = ordered.map((c) => {
+      const detail = detailMap.get(c.sha);
+      const isoDate = c.commit?.author?.date || new Date().toISOString();
+      const d = new Date(isoDate);
+      const hour = isNaN(d.getTime()) ? 12 : d.getHours();
+      const subject = (c.commit?.message || '(no message)').split('\n')[0].trim();
+      const lower = subject.toLowerCase();
+      const files = (detail?.files || []).map((f) => ({
+        path: f.filename,
+        added: f.additions || 0,
+        deleted: f.deletions || 0,
+        status: f.status,
+      }));
+      const added = detail?.stats?.additions ?? files.reduce((s, f) => s + f.added, 0);
+      const deleted = detail?.stats?.deletions ?? files.reduce((s, f) => s + f.deleted, 0);
+
+      return {
+        hash: c.sha,
+        shortHash: c.sha.slice(0, 7),
+        author: c.commit?.author?.name || c.author?.login || 'Contributor',
+        isoDate,
+        dateLabel: isoDate.slice(0, 10),
+        hour,
+        subject,
+        files,
+        added,
+        deleted,
+        churn: added + deleted,
+        isFix: /\b(fix|bug|hotfix|patch|crash|error)\b/.test(lower),
+        isRevert: /\brevert\b/.test(lower),
+        isRefactor: /\b(refactor|rewrite|overhaul|migrate|clean|redesign)\b/.test(lower),
+        isLateNight: hour >= 0 && hour < 5,
+        isRelease: /\b(release|v\d+\.\d+|launch|ship)\b/.test(lower),
+      };
+    });
+
+    // Split into 2-3 Acts
+    const actCount = commits.length >= 12 ? 3 : commits.length >= 5 ? 2 : 1;
+    const rawChapters = [];
+    for (let a = 0; a < actCount; a++) {
+      const start = Math.floor((a * commits.length) / actCount);
+      const end = Math.floor(((a + 1) * commits.length) / actCount);
+      if (end > start) rawChapters.push(commits.slice(start, end));
+    }
+
+    // Aggregate authors, characters, duos
+    const authorMap = new Map();
+    const fileMap = new Map();
+    const pairMap = new Map();
+    let totalAdded = 0;
+    let totalDeleted = 0;
+
+    rawChapters.forEach((chCommits, chIdx) => {
+      const chNum = chIdx + 1;
+      for (const c of chCommits) {
+        totalAdded += c.added;
+        totalDeleted += c.deleted;
+        if (!authorMap.has(c.author)) {
+          authorMap.set(c.author, { name: c.author, commits: 0, added: 0, deleted: 0, lateNightCommits: 0, fixCommits: 0 });
+        }
+        const a = authorMap.get(c.author);
+        a.commits += 1;
+        a.added += c.added;
+        a.deleted += c.deleted;
+        if (c.isLateNight) a.lateNightCommits += 1;
+        if (c.isFix) a.fixCommits += 1;
+
+        const touched = [];
+        for (const f of c.files) {
+          if (!fileMap.has(f.path)) {
+            fileMap.set(f.path, {
+              path: f.path,
+              basename: basename(f.path),
+              ext: extname(f.path) || 'file',
+              commits: 0,
+              added: 0,
+              deleted: 0,
+              fixCommits: 0,
+              lateNightCommits: 0,
+              isDeleted: false,
+              chapterActivity: new Array(rawChapters.length).fill(0),
+            });
+          }
+          const fm = fileMap.get(f.path);
+          fm.commits += 1;
+          fm.added += f.added;
+          fm.deleted += f.deleted;
+          if (c.isFix) fm.fixCommits += 1;
+          if (c.isLateNight) fm.lateNightCommits += 1;
+          if (f.status === 'removed') fm.isDeleted = true;
+          fm.chapterActivity[chIdx] += 1;
+          touched.push(f.path);
+        }
+
+        if (touched.length >= 2 && touched.length <= 12) {
+          const uniq = Array.from(new Set(touched)).sort();
+          for (let i = 0; i < uniq.length; i++) {
+            for (let j = i + 1; j < uniq.length; j++) {
+              const k = `${uniq[i]}|||${uniq[j]}`;
+              pairMap.set(k, (pairMap.get(k) || 0) + 1);
+            }
+          }
+        }
+      }
+    });
+
+    const authors = Array.from(authorMap.values())
+      .sort((a, b) => b.commits - a.commits)
+      .slice(0, 6)
+      .map((a, idx) => ({ ...a, title: idx === 0 ? 'Lead Author' : a.fixCommits >= 2 ? 'Bug Hunter' : 'Contributor' }));
+
+    const characters = Array.from(fileMap.values())
+      .sort((a, b) => (b.commits * 35 + Math.sqrt(b.added + b.deleted)) - (a.commits * 35 + Math.sqrt(a.added + a.deleted)))
+      .slice(0, 10)
+      .map((f, idx) => {
+        const arch = classifyArchetype(f.path);
+        const fixRatio = f.fixCommits / Math.max(1, f.commits);
+        const traits = [];
+        if (idx === 0) traits.push('PROTAGONIST');
+        if (f.isDeleted) traits.push('FALLEN HERO');
+        if (fixRatio >= 0.3 && f.fixCommits >= 1) traits.push('BATTLE-SCARRED');
+        if (f.lateNightCommits >= 1) traits.push('NIGHT OWL');
+        if (traits.length === 0) traits.push('KEY ALLY');
+        return {
+          ...f,
+          archetype: arch.role,
+          archetypeIcon: arch.icon,
+          accentColor: arch.color,
+          isProtagonist: idx === 0,
+          fixRatio,
+          traits,
+          bio: `Featured in ${f.commits} key commit${f.commits === 1 ? '' : 's'} (+${f.added.toLocaleString()} / -${f.deleted.toLocaleString()}).`,
+          seed: hashString(f.path),
+        };
+      });
+
+    const duos = Array.from(pairMap.entries())
+      .filter(([, count]) => count >= 2)
+      .map(([key, count]) => {
+        const [fileA, fileB] = key.split('|||');
+        const cA = fileMap.get(fileA)?.commits || 1;
+        const cB = fileMap.get(fileB)?.commits || 1;
+        const bondStrength = Math.min(100, Math.round((count / Math.min(cA, cB)) * 100));
+        return {
+          fileA,
+          fileB,
+          baseA: basename(fileA),
+          baseB: basename(fileB),
+          coChanges: count,
+          bondStrength,
+          label: bondStrength >= 75 ? 'TWIN SOULS' : 'PARTNERS IN CRIME',
+        };
+      })
+      .sort((a, b) => b.coChanges - a.coChanges)
+      .slice(0, 3);
+
+    const panelByCommit = new Map();
+    const chapters = rawChapters.map((chCommits, chIdx) => {
+      const chNum = chIdx + 1;
+      const detailed = chCommits.filter((c) => c.files.length > 0);
+      const pool = detailed.length > 0 ? detailed : chCommits;
+      const picked = pool.slice(0, Math.min(3, pool.length));
+      if (chNum === rawChapters.length && !picked.includes(chCommits[chCommits.length - 1])) {
+        picked[picked.length - 1] = chCommits[chCommits.length - 1];
+      }
+
+      const panels = picked.map((c, pIdx) => {
+        let type = 'CHAPTER_CLIMAX';
+        let sfx = 'WHOOSH!';
+        let badge = 'KEY BEAT';
+        if (chNum === 1 && pIdx === 0) { type = 'GENESIS'; sfx = 'KRA-ZAP!'; badge = 'OPENING BEAT'; }
+        else if (c.isRevert) { type = 'REVERT_TWIST'; sfx = 'CTRL+Z!'; badge = 'PLOT TWIST'; }
+        else if (c.deleted > Math.max(40, c.added * 1.6)) { type = 'MASS_PURGE'; sfx = 'SNAP!'; badge = 'MASS PRUNE'; }
+        else if (c.isFix) { type = 'BOSS_FIGHT'; sfx = 'KRA-POW!'; badge = 'BUG BATTLE'; }
+        else if (c.isLateNight) { type = 'MIDNIGHT_OIL'; sfx = `${String(c.hour).padStart(2, '0')}:XX AM!`; badge = 'AFTER HOURS'; }
+        else if (c.isRefactor || c.churn > 300) { type = 'REFACTOR_STORM'; sfx = 'KA-BOOM!'; badge = 'REFACTOR'; }
+        else if (c.isRelease || (chNum === rawChapters.length && pIdx === picked.length - 1)) { type = 'MILESTONE_RELEASE'; sfx = 'SHIP IT!'; badge = 'LATEST DROP'; }
+
+        const topFiles = c.files.slice(0, 3).map((f) => f.path);
+        const speaker1 = basename(topFiles[0] || repoInfo.name);
+        const speaker2 = topFiles[1] ? basename(topFiles[1]) : null;
+        const dialogue = [{ speaker: speaker1, text: truncate(c.subject, 72) }];
+        if (speaker2) dialogue.push({ speaker: speaker2, text: `Holding steady! +${c.added} / -${c.deleted} lines.` });
+
+        const pid = `panel-${chNum}-${pIdx + 1}`;
+        panelByCommit.set(c.shortHash, pid);
+
+        return {
+          id: pid,
+          chapterNumber: chNum,
+          type,
+          layout: picked.length === 1 || (picked.length === 3 && pIdx === 0) ? 'wide' : 'normal',
+          sfx,
+          badge,
+          narratorBox: `${c.dateLabel} — ${c.author.toUpperCase()} PUSHES TO ${(repoInfo.default_branch || 'MAIN').toUpperCase()}...`,
+          headline: truncate(c.subject, 60),
+          caption: `${c.author} shipped "${truncate(c.subject, 86)}" (+${c.added} / -${c.deleted}).`,
+          speechBubble: truncate(c.subject, 76),
+          dialogue,
+          speakerFile: topFiles[0] || null,
+          commitHash: c.shortHash,
+          author: c.author,
+          date: c.dateLabel,
+          hour: c.hour,
+          added: c.added,
+          deleted: c.deleted,
+          filesChanged: c.files.length || 1,
+          featuredFiles: topFiles,
+          rawMessage: c.subject,
+        };
+      });
+
+      const titles = ['ACT I: OPENING MOVES', 'ACT II: RISING TENSION', 'ACT III: THE LATEST FRONTIER'];
+      return {
+        id: `chapter-${chNum}`,
+        number: chNum,
+        title: titles[chIdx] || `ACT ${toRoman(chNum)}`,
+        subtitle: `${chCommits.length} commits from ${chCommits[0].dateLabel} to ${chCommits[chCommits.length - 1].dateLabel}`,
+        dateStart: chCommits[0].dateLabel,
+        dateEnd: chCommits[chCommits.length - 1].dateLabel,
+        commitCount: chCommits.length,
+        added: chCommits.reduce((s, c) => s + c.added, 0),
+        deleted: chCommits.reduce((s, c) => s + c.deleted, 0),
+        panels,
+      };
+    });
+
+    return {
+      meta: {
+        repoName: `${ref.owner}/${ref.repo}`,
+        issueTitle: ref.repo.toUpperCase(),
+        repoPath: `https://github.com/${ref.owner}/${ref.repo}`,
+        totalCommits: commits.length,
+        totalAuthors: authorMap.size,
+        totalFiles: fileMap.size,
+        totalPanels: chapters.reduce((s, ch) => s + ch.panels.length, 0),
+        totalAdded,
+        totalDeleted,
+        dateStart: commits[0].dateLabel,
+        dateEnd: commits[commits.length - 1].dateLabel,
+        genre: (repoInfo.language ? `${repoInfo.language.toUpperCase()} CHRONICLE` : 'OPEN-SOURCE SAGA'),
+        tagline: repoInfo.description || `Recent ${commits.length}-commit graphic chronicle of ${ref.owner}/${ref.repo}.`,
+        issueNumber: 1,
+        generatedAt: new Date().toISOString(),
+        isDemo: false,
+      },
+      authors,
+      characters,
+      duos,
+      chapters,
+      timeline: commits.map((c, idx) => ({
+        index: idx,
+        hash: c.shortHash,
+        date: c.dateLabel,
+        author: c.author,
+        subject: truncate(c.subject, 70),
+        added: c.added,
+        deleted: c.deleted,
+        churn: c.churn,
+        isFix: c.isFix,
+        isLateNight: c.isLateNight,
+        isRelease: c.isRelease,
+        isRevert: c.isRevert,
+        chapterNumber: 1,
+        panelId: panelByCommit.get(c.shortHash) || null,
+      })),
+    };
+  }
+
+  // Direct browser-side AI call for GitHub Pages static hosting (OpenRouter supports CORS!)
+  async function callBrowserAi(config, messages, maxTokens = 2600) {
+    const provider = config.provider || 'openrouter';
+    let url = 'https://openrouter.ai/api/v1/chat/completions';
+    const headers = { 'Content-Type': 'application/json' };
+    const model = (config.model || 'openrouter/free').trim();
+
+    if (provider === 'openrouter') {
+      if (!config.apiKey) throw new Error('Paste your free OpenRouter API key (openrouter.ai/keys) to script comics on GitHub Pages.');
+      headers.Authorization = `Bearer ${config.apiKey.trim()}`;
+      headers['HTTP-Referer'] = window.location.href;
+      headers['X-Title'] = 'RepoSaga';
+    } else if (provider === 'ollama') {
+      const base = (config.baseUrl || 'http://127.0.0.1:11434/v1').replace(/\/+$/, '');
+      url = `${base}/chat/completions`;
+    } else if (provider === 'custom') {
+      const base = (config.baseUrl || '').replace(/\/+$/, '');
+      if (!base) throw new Error('Enter a Base URL for your custom endpoint.');
+      url = base.endsWith('/chat/completions') ? base : `${base}/chat/completions`;
+      if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey.trim()}`;
+    } else {
+      throw new Error('Cloudflare Workers AI blocks direct browser CORS — use OpenRouter (:free) on GitHub Pages, or run RepoSaga locally for Cloudflare.');
+    }
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ model, temperature: 0.82, max_tokens: maxTokens, messages }),
+    });
+    const raw = await res.text();
+    if (!res.ok) {
+      let msg = raw.slice(0, 220);
+      try { msg = JSON.parse(raw)?.error?.message || msg; } catch {}
+      throw new Error(`AI error (${res.status}): ${msg}`);
+    }
+    const data = JSON.parse(raw);
+    return { content: data?.choices?.[0]?.message?.content || '', modelUsed: data?.model || model };
+  }
+
+  async function rewriteStoryInBrowser(story, config) {
+    const digest = {
+      repoName: story.meta.repoName,
+      characters: story.characters.slice(0, 8).map((c) => ({ path: c.path, name: c.basename, role: c.archetype, commits: c.commits, deleted: c.isDeleted })),
+      chapters: story.chapters.map((ch) => ({
+        id: ch.id,
+        panels: ch.panels.map((p) => ({
+          id: p.id, type: p.type, date: p.date, author: p.author, commitMessage: p.rawMessage, added: p.added, deleted: p.deleted,
+          files: (p.featuredFiles || []).map(basename),
+        })),
+      })),
+    };
+    const prompt = `Return ONLY valid JSON rewriting this git repo into a punchy comic script (tone: ${config.tone || 'indie graphic novel'}):
+Schema: {"issueTitle":"","genre":"","tagline":"","chapters":[{"id":"","title":"","subtitle":""}],"panels":[{"id":"","narratorBox":"","headline":"","sfx":"","dialogue":[{"speaker":"","text":""}],"caption":""}],"characterBios":{"path":""}}
+Repo digest:\n${JSON.stringify(digest)}`;
+
+    const { content, modelUsed } = await callBrowserAi(config, [
+      { role: 'system', content: 'You are a sharp comic book writer. Output strictly valid JSON only.' },
+      { role: 'user', content: prompt },
+    ]);
+
+    const cleaned = content.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+    const sIdx = cleaned.indexOf('{');
+    const eIdx = cleaned.lastIndexOf('}');
+    const script = JSON.parse(cleaned.slice(sIdx, eIdx + 1));
+
+    const out = JSON.parse(JSON.stringify(story));
+    if (script.issueTitle) out.meta.issueTitle = String(script.issueTitle).slice(0, 80);
+    if (script.genre) out.meta.genre = String(script.genre).toUpperCase().slice(0, 32);
+    if (script.tagline) out.meta.tagline = String(script.tagline).slice(0, 200);
+    out.meta.aiScripted = true;
+    out.meta.aiModel = modelUsed;
+    out.meta.aiProvider = config.provider === 'openrouter' ? 'OpenRouter (:free)' : config.provider;
+
+    const chMap = new Map((script.chapters || []).map((c) => [c.id, c]));
+    const pnlMap = new Map((script.panels || []).map((p) => [p.id, p]));
+    for (const ch of out.chapters) {
+      const ac = chMap.get(ch.id);
+      if (ac?.title) ch.title = ac.title;
+      if (ac?.subtitle) ch.subtitle = ac.subtitle;
+      for (const p of ch.panels) {
+        const ap = pnlMap.get(p.id);
+        if (!ap) continue;
+        if (ap.narratorBox) p.narratorBox = ap.narratorBox;
+        if (ap.headline) p.headline = ap.headline;
+        if (ap.sfx) p.sfx = String(ap.sfx).toUpperCase().slice(0, 14);
+        if (ap.caption) p.caption = ap.caption;
+        if (Array.isArray(ap.dialogue) && ap.dialogue.length) p.dialogue = ap.dialogue.slice(0, 2);
+      }
+    }
+    if (script.characterBios) {
+      for (const c of out.characters) {
+        const b = script.characterBios[c.path] || script.characterBios[c.basename];
+        if (b) c.bio = b;
+      }
+    }
+    return out;
+  }
+
+  // Built-in Demo Story so GitHub Pages loads instantaneously
+  function getStaticDemoStory() {
+    return {
+      meta: {
+        repoName: 'project-phoenix',
+        issueTitle: 'THE RISE OF PROJECT PHOENIX',
+        repoPath: 'demo://project-phoenix',
+        totalCommits: 48,
+        totalAuthors: 4,
+        totalFiles: 37,
+        totalPanels: 9,
+        totalAdded: 14820,
+        totalDeleted: 6390,
+        dateStart: '2026-06-04',
+        dateEnd: '2026-11-28',
+        genre: 'REFACTOR ODYSSEY',
+        tagline: 'Six months of midnight hotfixes, heroic rewrites, and one legendary emergency revert.',
+        issueNumber: 1,
+        isDemo: true,
+      },
+      authors: [
+        { name: 'Maya Chen', commits: 21, added: 7420, deleted: 3180, title: 'Lead Author' },
+        { name: 'Devon Park', commits: 14, added: 4210, deleted: 1890, title: 'Bug Hunter' },
+        { name: 'Sora Patel', commits: 9, added: 2640, deleted: 980, title: 'Night Owl' },
+        { name: 'Alex Rivera', commits: 4, added: 550, deleted: 340, title: 'Contributor' },
+      ],
+      characters: [
+        { path: 'src/engine/syncWorker.ts', basename: 'syncWorker.ts', archetype: 'Core Weaver', archetypeIcon: 'spark', commits: 24, added: 3420, deleted: 1940, fixCommits: 9, lateNightCommits: 5, isDeleted: false, isProtagonist: true, fixRatio: 0.38, traits: ['PROTAGONIST', 'BATTLE-SCARRED', 'NIGHT OWL'], bio: 'The beating heart of project-phoenix: 24 commits, 9 bug skirmishes, and 5 midnight rewrites.', chapterActivity: [6, 11, 7], seed: 918273 },
+        { path: 'src/ui/CanvasBoard.tsx', basename: 'CanvasBoard.tsx', archetype: 'UI Illusionist', archetypeIcon: 'wand', commits: 18, added: 2890, deleted: 1120, fixCommits: 5, lateNightCommits: 3, isDeleted: false, isProtagonist: false, fixRatio: 0.28, traits: ['HOTSPOT', 'NIGHT OWL'], bio: 'Painted every frame of the product across 18 commits (+2,890 / -1,120).', chapterActivity: [5, 7, 6], seed: 445192 },
+        { path: 'src/legacy/v1Parser.js', basename: 'v1Parser.js', archetype: 'Core Weaver', archetypeIcon: 'spark', commits: 11, added: 1410, deleted: 1410, fixCommits: 6, lateNightCommits: 1, isDeleted: true, isProtagonist: false, fixRatio: 0.55, traits: ['FALLEN HERO', 'BATTLE-SCARRED'], bio: 'Fought through 11 commits and 6 hotfixes before vanishing in Act II.', chapterActivity: [7, 4, 0], seed: 773104 },
+        { path: 'db/schema.sql', basename: 'schema.sql', archetype: 'Data Vault-Keeper', archetypeIcon: 'vault', commits: 12, added: 960, deleted: 210, fixCommits: 2, lateNightCommits: 1, isDeleted: false, isProtagonist: false, fixRatio: 0.17, traits: ['STEADY ALLY'], bio: 'Guarded the data model silently across all three acts.', chapterActivity: [4, 4, 4], seed: 204819 },
+        { path: 'styles/zineTheme.css', basename: 'zineTheme.css', archetype: 'Style Artist', archetypeIcon: 'brush', commits: 14, added: 1580, deleted: 640, fixCommits: 2, lateNightCommits: 3, isDeleted: false, isProtagonist: false, fixRatio: 0.14, traits: ['NIGHT OWL'], bio: 'Reinvented the entire visual identity twice under neon studio lamps.', chapterActivity: [4, 5, 5], seed: 619044 },
+        { path: 'tests/syncWorker.test.ts', basename: 'syncWorker.test.ts', archetype: 'Test Sentinel', archetypeIcon: 'shield', commits: 13, added: 1640, deleted: 310, fixCommits: 3, lateNightCommits: 0, isDeleted: false, isProtagonist: false, fixRatio: 0.23, traits: ['STEADY ALLY'], bio: 'Recruited in Act II after the cache race condition; held the line ever since.', chapterActivity: [0, 6, 7], seed: 338912 },
+        { path: 'server/gateway.py', basename: 'gateway.py', archetype: 'Backend Knight', archetypeIcon: 'sword', commits: 10, added: 1290, deleted: 440, fixCommits: 4, lateNightCommits: 2, isDeleted: false, isProtagonist: false, fixRatio: 0.4, traits: ['BATTLE-SCARRED', 'NIGHT OWL'], bio: 'Defended the API perimeter through 4 urgent production patches.', chapterActivity: [3, 4, 3], seed: 551029 },
+        { path: 'package.json', basename: 'package.json', archetype: 'Config Architect', archetypeIcon: 'gear', commits: 9, added: 185, deleted: 112, fixCommits: 1, lateNightCommits: 0, isDeleted: false, isProtagonist: false, fixRatio: 0.11, traits: ['STEADY ALLY'], bio: 'Quietly orchestrated dependencies through every pivot.', chapterActivity: [3, 3, 3], seed: 102938 },
+      ],
+      duos: [
+        { fileA: 'src/engine/syncWorker.ts', fileB: 'tests/syncWorker.test.ts', baseA: 'syncWorker.ts', baseB: 'syncWorker.test.ts', coChanges: 11, bondStrength: 85, label: 'TWIN SOULS' },
+        { fileA: 'src/ui/CanvasBoard.tsx', fileB: 'styles/zineTheme.css', baseA: 'CanvasBoard.tsx', baseB: 'zineTheme.css', coChanges: 9, bondStrength: 64, label: 'PARTNERS IN CRIME' },
+        { fileA: 'src/engine/syncWorker.ts', fileB: 'server/gateway.py', baseA: 'syncWorker.ts', baseB: 'gateway.py', coChanges: 6, bondStrength: 60, label: 'PARTNERS IN CRIME' },
+      ],
+      chapters: [
+        {
+          id: 'chapter-1', number: 1, title: 'ACT I: THE SPARK OF GENESIS', subtitle: 'Where a weekend prototype caught fire and refused to slow down', dateStart: '2026-06-04', dateEnd: '2026-07-19', commitCount: 15, added: 5120, deleted: 840,
+          panels: [
+            { id: 'panel-1-1', chapterNumber: 1, type: 'GENESIS', layout: 'wide', sfx: 'KRA-ZAP!', badge: 'ORIGIN STORY', narratorBox: 'JUNE 4TH. AN EMPTY DIRECTORY... UNTIL MAYA HIT GIT INIT!', headline: 'In the Beginning, There Was git init', caption: 'Maya Chen ignited the repository with 5 founding files (+1,240 lines).', dialogue: [{ speaker: 'syncWorker.ts', text: 'Core engine online! 1,240 fresh lines ready to roll!' }, { speaker: 'CanvasBoard.tsx', text: 'Give me a frame buffer and watch me paint!' }], speakerFile: 'src/engine/syncWorker.ts', commitHash: 'a1b2c3d', author: 'Maya Chen', date: '2026-06-04', hour: 14, added: 1240, deleted: 0, filesChanged: 5, featuredFiles: ['src/engine/syncWorker.ts', 'src/ui/CanvasBoard.tsx'], rawMessage: 'feat: initial prototype with live canvas & rough sync worker' },
+            { id: 'panel-1-2', chapterNumber: 1, type: 'MIDNIGHT_OIL', layout: 'normal', sfx: '02:41 AM!', badge: 'AFTER HOURS', narratorBox: 'MEANWHILE, AT 2:41 AM WHILE THE CITY SLEPT...', headline: 'Coded While the City Slept', caption: 'Sora Patel pushed a 02:41 AM visual overhaul with ink & halftone glow.', dialogue: [{ speaker: 'zineTheme.css', text: 'Just one more halftone tweak before sunrise...' }], speakerFile: 'styles/zineTheme.css', commitHash: 'e4f5a6b', author: 'Sora Patel', date: '2026-06-18', hour: 2, added: 680, deleted: 120, filesChanged: 3, featuredFiles: ['styles/zineTheme.css', 'src/ui/CanvasBoard.tsx'], rawMessage: 'style: ink outlines, halftone grain, and snapping guides' },
+            { id: 'panel-1-3', chapterNumber: 1, type: 'BOSS_FIGHT', layout: 'normal', sfx: 'KRA-POW!', badge: 'BUG BOSS FIGHT', narratorBox: 'SUDDENLY! A PHANTOM RACE CONDITION SMASHED THROUGH THE SOCKET!', headline: 'The Phantom Race Condition Strikes', caption: 'Devon Park hunted down a duplicate queue-flush bug inside v1Parser.js.', dialogue: [{ speaker: 'v1Parser.js', text: 'Hold it back! Duplicate packets are flooding the queue!' }], speakerFile: 'src/legacy/v1Parser.js', commitHash: '9c8d7e6', author: 'Devon Park', date: '2026-07-12', hour: 19, added: 195, deleted: 140, filesChanged: 2, featuredFiles: ['src/legacy/v1Parser.js', 'server/gateway.py'], rawMessage: 'fix: stop duplicate queue flush when socket reconnects twice' },
+          ],
+        },
+        {
+          id: 'chapter-2', number: 2, title: 'ACT II: THE REFACTOR TEMPEST', subtitle: 'Tearing out the legacy engine mid-flight — and hitting rewind once', dateStart: '2026-08-03', dateEnd: '2026-10-05', commitCount: 19, added: 5890, deleted: 4320,
+          panels: [
+            { id: 'panel-2-1', chapterNumber: 2, type: 'REFACTOR_STORM', layout: 'wide', sfx: 'KA-BOOM!', badge: 'REFACTOR STORM', narratorBox: 'AUGUST 19TH. MAYA PULLED THE PIN ON A 3,120-LINE REWRITE...', headline: 'Tectonic Shift: 3,120 Lines Reshaped', caption: 'Maya Chen replaced polling with immutable state snapshots across 11 files.', dialogue: [{ speaker: 'syncWorker.ts', text: 'Out with polling! Immutable snapshots take over now!' }, { speaker: 'schema.sql', text: 'Easy!! My tables are shaking down here!' }], speakerFile: 'src/engine/syncWorker.ts', commitHash: 'f1e2d3c', author: 'Maya Chen', date: '2026-08-19', hour: 16, added: 1980, deleted: 1140, filesChanged: 11, featuredFiles: ['src/engine/syncWorker.ts', 'db/schema.sql'], rawMessage: 'refactor: rewrite syncWorker around immutable state snapshots' },
+            { id: 'panel-2-2', chapterNumber: 2, type: 'REVERT_TWIST', layout: 'normal', sfx: 'CTRL+Z!', badge: 'PLOT TWIST', narratorBox: 'TWO WEEKS LATER — LATENCY SPIKED 4X IN PRODUCTION!', headline: 'Wait — Turn the Ship Around!', caption: 'Devon Park slammed the emergency brake and reverted the binary codec.', dialogue: [{ speaker: 'gateway.py', text: 'ABORT! Roll back that binary packer RIGHT NOW!' }], speakerFile: 'server/gateway.py', commitHash: '7a6b5c4', author: 'Devon Park', date: '2026-09-02', hour: 11, added: 210, deleted: 540, filesChanged: 4, featuredFiles: ['server/gateway.py', 'src/engine/syncWorker.ts'], rawMessage: 'Revert "perf: experimental zero-copy binary frame packer"' },
+            { id: 'panel-2-3', chapterNumber: 2, type: 'MASS_PURGE', layout: 'normal', sfx: 'SNAP!', badge: 'MASS DELETION', narratorBox: 'AND SO, A FOUNDING HERO VANISHED FOREVER...', headline: '1,640 Lines Vanished Into Dust', caption: 'Farewell, v1Parser.js. Retired after 11 heroic commits.', dialogue: [{ speaker: 'v1Parser.js', text: 'Tell the main branch... I parsed my best...' }], speakerFile: 'src/legacy/v1Parser.js', commitHash: '3b2a1c9', author: 'Maya Chen', date: '2026-09-28', hour: 15, added: 95, deleted: 1640, filesChanged: 6, featuredFiles: ['src/legacy/v1Parser.js', 'tests/syncWorker.test.ts'], rawMessage: 'chore: delete legacy v1Parser and dead fallback adapters' },
+          ],
+        },
+        {
+          id: 'chapter-3', number: 3, title: 'ACT III: THE V1.0.0 MILESTONE', subtitle: 'Armored with tests, polished at 3 AM, and launched to the world', dateStart: '2026-10-14', dateEnd: '2026-11-28', commitCount: 14, added: 3810, deleted: 1230,
+          panels: [
+            { id: 'panel-3-1', chapterNumber: 3, type: 'BOSS_FIGHT', layout: 'normal', sfx: 'CRUNCH!', badge: 'FINAL BOSS', narratorBox: 'BEFORE LAUNCH, 42 FUZZ TESTS STOOD GUARD AT THE GATE!', headline: 'The Test Sentinel Holds the Gate', caption: 'Devon Park forged 42 integration tests to lock down every sync edge case.', dialogue: [{ speaker: 'syncWorker.test.ts', text: 'None shall merge without 42 green assertions!' }], speakerFile: 'tests/syncWorker.test.ts', commitHash: '5d4e3f2', author: 'Devon Park', date: '2026-10-29', hour: 17, added: 890, deleted: 110, filesChanged: 3, featuredFiles: ['tests/syncWorker.test.ts', 'src/engine/syncWorker.ts'], rawMessage: 'test: fuzz concurrent offline edits & conflict resolution' },
+            { id: 'panel-3-2', chapterNumber: 3, type: 'MIDNIGHT_OIL', layout: 'normal', sfx: '03:17 AM!', badge: 'LAUNCH EVE', narratorBox: 'HOURS BEFORE LAUNCH — ONE FINAL 60FPS TUNING PASS...', headline: 'One Last Polish Before Dawn', caption: 'Sora Patel batched canvas draw calls at 3:17 AM for silky 60fps zoom.', dialogue: [{ speaker: 'CanvasBoard.tsx', text: '60fps locked! Somebody hide the espresso machine!' }], speakerFile: 'src/ui/CanvasBoard.tsx', commitHash: '8e7d6c5', author: 'Sora Patel', date: '2026-11-24', hour: 3, added: 430, deleted: 260, filesChanged: 3, featuredFiles: ['src/ui/CanvasBoard.tsx', 'styles/zineTheme.css'], rawMessage: 'perf: batch canvas layer draws for buttery 60fps zoom' },
+            { id: 'panel-3-3', chapterNumber: 3, type: 'MILESTONE_RELEASE', layout: 'wide', sfx: 'SHIP IT!', badge: 'RELEASE V1.0.0', narratorBox: 'NOVEMBER 28TH. 48 COMMITS LATER — PHOENIX TAKES FLIGHT!', headline: 'Victory Lap: v1.0.0 Goes Live', caption: 'After 48 commits, 1 revert, and 1,640 deleted legacy lines, v1.0.0 shipped.', dialogue: [{ speaker: 'syncWorker.ts', text: 'Tag v1.0.0 is LIVE! Not a single console error!' }, { speaker: 'CanvasBoard.tsx', text: 'Best sequel hook ever — see you in v2.0!' }], speakerFile: 'src/engine/syncWorker.ts', commitHash: '1a9b8c7', author: 'Maya Chen', date: '2026-11-28', hour: 10, added: 310, deleted: 45, filesChanged: 4, featuredFiles: ['src/engine/syncWorker.ts', 'src/ui/CanvasBoard.tsx'], rawMessage: 'release: v1.0.0 — Phoenix takes flight!' },
+          ],
+        },
+      ],
+      timeline: [
+        { index: 0, hash: 'a1b2c3d', date: '2026-06-04', author: 'Maya Chen', subject: 'feat: initial prototype with live canvas', added: 1240, deleted: 0, churn: 1240, isFix: false, isLateNight: false, isRelease: false, panelId: 'panel-1-1' },
+        { index: 1, hash: 'e4f5a6b', date: '2026-06-18', author: 'Sora Patel', subject: 'style: ink outlines, halftone grain, and snapping guides', added: 680, deleted: 120, churn: 800, isFix: false, isLateNight: true, isRelease: false, panelId: 'panel-1-2' },
+        { index: 2, hash: '9c8d7e6', date: '2026-07-12', author: 'Devon Park', subject: 'fix: stop duplicate queue flush on reconnect', added: 195, deleted: 140, churn: 335, isFix: true, isLateNight: false, isRelease: false, panelId: 'panel-1-3' },
+        { index: 3, hash: 'f1e2d3c', date: '2026-08-19', author: 'Maya Chen', subject: 'refactor: rewrite syncWorker around immutable snapshots', added: 1980, deleted: 1140, churn: 3120, isFix: false, isLateNight: false, isRelease: false, panelId: 'panel-2-1' },
+        { index: 4, hash: '7a6b5c4', date: '2026-09-02', author: 'Devon Park', subject: 'Revert "perf: experimental zero-copy binary frame packer"', added: 210, deleted: 540, churn: 750, isFix: false, isLateNight: false, isRelease: false, panelId: 'panel-2-2' },
+        { index: 5, hash: '3b2a1c9', date: '2026-09-28', author: 'Maya Chen', subject: 'chore: delete legacy v1Parser and dead fallback adapters', added: 95, deleted: 1640, churn: 1735, isFix: false, isLateNight: false, isRelease: false, panelId: 'panel-2-3' },
+        { index: 6, hash: '5d4e3f2', date: '2026-10-29', author: 'Devon Park', subject: 'test: fuzz concurrent offline edits & conflict resolution', added: 890, deleted: 110, churn: 1000, isFix: true, isLateNight: false, isRelease: false, panelId: 'panel-3-1' },
+        { index: 7, hash: '8e7d6c5', date: '2026-11-24', author: 'Sora Patel', subject: 'perf: batch canvas layer draws for buttery 60fps zoom', added: 430, deleted: 260, churn: 690, isFix: false, isLateNight: true, isRelease: false, panelId: 'panel-3-2' },
+        { index: 8, hash: '1a9b8c7', date: '2026-11-28', author: 'Maya Chen', subject: 'release: v1.0.0 — Phoenix takes flight!', added: 310, deleted: 45, churn: 355, isFix: false, isLateNight: false, isRelease: true, panelId: 'panel-3-3' },
+      ],
+    };
+  }
+
+  global.GitHubComicBridge = {
+    parseGitHubRef,
+    analyzeGitHubRepo,
+    callBrowserAi,
+    rewriteStoryInBrowser,
+    getStaticDemoStory,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

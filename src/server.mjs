@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadEnvFile } from './env.mjs';
 import { analyzeRepository } from './analyzer.mjs';
 import { getDemoStory } from './demo-story.mjs';
 import { buildStandaloneHtml } from './exporter.mjs';
@@ -83,10 +84,19 @@ export function startServer({ port = 4173, initialRepoPath = null } = {}) {
       }
 
       if (req.method === 'GET' && pathname === '/api/ai/providers') {
-        return sendJson(res, 200, { providers: AI_PROVIDERS });
+        loadEnvFile();
+        return sendJson(res, 200, {
+          providers: AI_PROVIDERS,
+          envKeys: {
+            openrouter: Boolean(process.env.OPENROUTER_API_KEY),
+            cloudflare: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN),
+          },
+          defaultModel: process.env.OPENROUTER_MODEL || 'openrouter/free',
+        });
       }
 
       if (req.method === 'POST' && pathname === '/api/ai/test') {
+        loadEnvFile();
         const raw = await readBody(req);
         const parsed = JSON.parse(raw || '{}');
         try {
@@ -98,6 +108,7 @@ export function startServer({ port = 4173, initialRepoPath = null } = {}) {
       }
 
       if (req.method === 'POST' && pathname === '/api/ai/rewrite') {
+        loadEnvFile();
         const raw = await readBody(req);
         const parsed = JSON.parse(raw || '{}');
         if (!parsed.story) {

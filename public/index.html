@@ -1,133 +1,98 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="zine">
+<html lang="en" data-theme="paper">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RepoSaga — Explain It Like My Repo</title>
-  <!-- Optional comic lettering fonts (gracefully falls back offline!) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@400;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Top Studio Control Bar -->
-    <header class="top-bar">
-      <div class="brand">
-        <span class="brand-stamp">REPOSAGA</span>
-        <span class="ai-status-pill" id="aiStatusPill">OFFLINE ENGINE</span>
-      </div>
+  <!-- Quiet Minimal Top Bar -->
+  <nav class="top-nav">
+    <div class="top-nav-inner">
+      <a class="brand" href="#" id="brandReset">
+        <span class="brand-mark">R</span>
+        <span>RepoSaga</span>
+      </a>
 
       <form class="repo-form" id="repoForm">
         <input
           type="text"
           id="repoPathInput"
           class="repo-input"
-          placeholder="Local Git repo path (e.g. D:\project\reposaga)"
+          placeholder="GitHub repo (owner/repo) or local folder path..."
           autocomplete="off"
         />
-        <button type="submit" class="btn btn-primary">Generate</button>
+        <button type="submit" class="btn btn-primary" id="generateBtn">Generate</button>
       </form>
 
-      <div class="toolbar-actions">
-        <button type="button" class="btn btn-ai" id="aiDrawerBtn">✨ AI Writer</button>
-        <button type="button" class="btn" id="demoBtn">Demo</button>
-        <button type="button" class="btn btn-accent" id="exportBtn">Export HTML</button>
-        <select id="themeSelect" class="btn-select" aria-label="Comic Style Theme">
-          <option value="zine">Indie Zine</option>
-          <option value="noir">Manga Noir</option>
-          <option value="cyber">Cyber Verse</option>
+      <div class="nav-actions">
+        <button type="button" class="btn btn-ai" id="aiDrawerBtn">
+          <span class="ai-dot" id="aiDot"></span>
+          <span>✨ AI Writer</span>
+        </button>
+        <button type="button" class="btn" id="exportBtn">Export</button>
+        <select id="themeSelect" class="select-clean" aria-label="Theme">
+          <option value="paper">Paper</option>
+          <option value="noir">Noir</option>
+          <option value="cyber">Cyber</option>
         </select>
+      </div>
+    </div>
+  </nav>
+
+  <div class="app-shell">
+    <div id="statusBanner" class="status-banner"></div>
+
+    <!-- Clean Minimal Issue Header -->
+    <header class="issue-header">
+      <div>
+        <div class="issue-kicker">
+          <span class="pill-tag" id="coverGenre">REFACTOR ODYSSEY</span>
+          <span class="pill-tag ai" id="aiScriptBadge" style="display:none;">✨ AI SCRIPTED</span>
+          <span id="issueStatsLine">48 commits · 4 authors · +14,820 / -6,390</span>
+        </div>
+        <h1 class="issue-title" id="coverTitle">Loading Chronicle...</h1>
+        <p class="issue-tagline" id="coverTagline"></p>
+      </div>
+
+      <div class="issue-controls">
+        <div class="segmented" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="comic">Comic</button>
+          <button type="button" class="tab-btn" data-tab="cast">Cast</button>
+          <button type="button" class="tab-btn" data-tab="log">Commits</button>
+        </div>
+        <button type="button" class="btn" id="playStoryBtn">▶ Play</button>
       </div>
     </header>
 
-    <div id="statusBanner" class="status-banner"></div>
-
-    <!-- Printed Comic Book Issue Cover -->
-    <section class="comic-cover">
-      <div class="cover-masthead">
-        <div class="corner-box">
-          <span class="corner-price">FREE</span>
-          <span style="font-size:0.65rem;font-weight:900;">$0.00</span>
-          <span class="corner-issue" id="coverIssueNum">#1</span>
-        </div>
-        <div class="masthead-center">
-          <div class="cover-kicker">
-            <span class="genre-pill" id="coverGenre">REFACTOR ODYSSEY</span>
-            <span class="cover-dates" id="coverDates">2026-06-04 → 2026-11-28</span>
-          </div>
-          <h1 class="cover-title" id="coverTitle">Loading Chronicle...</h1>
-        </div>
-      </div>
-
-      <div class="cover-body">
-        <div class="cover-splash-wrap" id="coverArtFrame"></div>
-
-        <div class="cover-side">
-          <div class="cover-blurb-box">
-            <p class="cover-tagline" id="coverTagline"></p>
-          </div>
-
-          <div class="cover-stats">
-            <div class="stat-chip">
-              <span class="stat-value" id="statCommits">0</span>
-              <span class="stat-label">Commits</span>
-            </div>
-            <div class="stat-chip">
-              <span class="stat-value" id="statAuthors">0</span>
-              <span class="stat-label">Authors</span>
-            </div>
-            <div class="stat-chip">
-              <span class="stat-value diff-add" id="statAdded">+0</span>
-              <span class="stat-label">Lines Born</span>
-            </div>
-            <div class="stat-chip">
-              <span class="stat-value diff-del" id="statDeleted">-0</span>
-              <span class="stat-label">Lines Purged</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Interactive Drama Timeline -->
-    <section class="timeline-deck">
-      <div class="timeline-header">
-        <div class="timeline-title">Interactive Drama Timeline (Click Any Beat)</div>
-        <div class="timeline-controls">
-          <button type="button" class="btn btn-primary" id="playStoryBtn">▶ Auto-Play Saga</button>
-        </div>
-      </div>
+    <!-- Slim Timeline Scrubber -->
+    <div class="mini-timeline">
       <div class="timeline-bars" id="timelineBars"></div>
-      <div class="timeline-readout" id="timelineReadout">Hover or click commits to scrub history.</div>
-    </section>
+      <div class="timeline-readout" id="timelineReadout">Click any beat to jump</div>
+    </div>
 
-    <!-- Navigation Tabs -->
-    <nav class="tabs-row">
-      <button type="button" class="tab-btn active" data-tab="comic">Comic Pages</button>
-      <button type="button" class="tab-btn" data-tab="cast">Cast &amp; Duos</button>
-      <button type="button" class="tab-btn" data-tab="log">Commit Log</button>
-    </nav>
-
-    <!-- View 1: Printed Comic Pages -->
+    <!-- View 1: Printed Comic Book Pages -->
     <main class="view-section active" data-view="comic">
       <div id="chaptersContainer"></div>
     </main>
 
-    <!-- View 2: Cast of Characters & Duos -->
+    <!-- View 2: Cast & Duos -->
     <section class="view-section" data-view="cast">
-      <h2 class="section-heading">Starring File Characters</h2>
+      <h3 class="section-label">Starring Files</h3>
       <div class="characters-grid" id="charactersGrid"></div>
 
-      <h2 class="section-heading">Inseparable Duos (Co-Change Bonds)</h2>
+      <h3 class="section-label">Inseparable Duos</h3>
       <div class="duos-grid" id="duosGrid"></div>
 
-      <h2 class="section-heading">Human Creators</h2>
+      <h3 class="section-label">Authors</h3>
       <div class="authors-strip" id="authorsStrip"></div>
     </section>
 
-    <!-- View 3: Raw Commit Log -->
+    <!-- View 3: Commit Log -->
     <section class="view-section" data-view="log">
       <div class="log-table-wrap">
         <table class="log-table">
@@ -136,7 +101,7 @@
               <th>Hash</th>
               <th>Date</th>
               <th>Author</th>
-              <th>Commit Message</th>
+              <th>Message</th>
               <th>Diff</th>
             </tr>
           </thead>
@@ -148,7 +113,7 @@
 
   <!-- Panel Commit Inspector Modal -->
   <div class="modal-backdrop" id="inspectorModal">
-    <div class="modal-card">
+    <div class="modal-card" style="max-width:680px;">
       <div class="modal-header">
         <strong id="modalTitle">Panel Details</strong>
         <button type="button" class="modal-close" id="modalCloseBtn">✕</button>
@@ -157,31 +122,31 @@
     </div>
   </div>
 
-  <!-- Free AI Comic Writer Brain Modal -->
+  <!-- Free AI Comic Writer Modal -->
   <div class="modal-backdrop" id="aiModal">
     <div class="modal-card">
-      <div class="modal-header" style="background:#7209B7;color:#FFF;">
-        <strong>✨ Free AI Comic Writer Brain</strong>
+      <div class="modal-header">
+        <strong>✨ Free AI Comic Writer</strong>
         <button type="button" class="modal-close" id="aiModalCloseBtn">✕</button>
       </div>
       <div class="modal-body">
-        <p style="margin-top:0;font-weight:700;">
-          Let a free AI scriptwriter read your actual commits and write punchy comic titles, narrator boxes, two-character banter, SFX, and character bios. Keys stay only in your browser's local storage.
-        </p>
+        <div id="envKeyBadge" class="env-badge">
+          ✓ OPENROUTER_API_KEY detected in local .env — leave API Key blank to use it!
+        </div>
 
         <div class="field-group">
-          <label for="aiProviderSelect">Free AI Provider</label>
+          <label for="aiProviderSelect">Provider</label>
           <select id="aiProviderSelect" class="field-select">
-            <option value="openrouter">OpenRouter (:free models — 50 req/day, no credit card)</option>
-            <option value="cloudflare">Cloudflare Workers AI (10,000 free Neurons/day)</option>
-            <option value="ollama">Ollama (100% Local &amp; Unlimited, no API key)</option>
-            <option value="custom">Custom OpenAI-Compatible Endpoint</option>
+            <option value="openrouter">OpenRouter (:free — 50 req/day, no card)</option>
+            <option value="cloudflare">Cloudflare Workers AI (local mode)</option>
+            <option value="ollama">Ollama (100% local &amp; unlimited)</option>
+            <option value="custom">Custom OpenAI-Compatible</option>
           </select>
         </div>
 
         <div class="field-group" id="aiAccountIdGroup" style="display:none;">
           <label for="aiAccountIdInput">Cloudflare Account ID</label>
-          <input type="text" id="aiAccountIdInput" class="field-input" placeholder="e.g. a1b2c3d4e5f6..." />
+          <input type="text" id="aiAccountIdInput" class="field-input" placeholder="Your Cloudflare Account ID" />
         </div>
 
         <div class="field-group" id="aiBaseUrlGroup" style="display:none;">
@@ -190,30 +155,30 @@
         </div>
 
         <div class="field-group" id="aiKeyGroup">
-          <label for="aiKeyInput">API Key / Token</label>
-          <input type="password" id="aiKeyInput" class="field-input" placeholder="Paste your free API key..." />
-          <div class="field-hint" id="aiKeyHint">Get a free key at openrouter.ai/keys (no credit card required for :free models).</div>
+          <label for="aiKeyInput">API Key</label>
+          <input type="password" id="aiKeyInput" class="field-input" placeholder="sk-or-v1-... (or leave blank if set in .env)" />
+          <div class="field-hint" id="aiKeyHint">Free key at openrouter.ai/keys. Stored only in your browser or local .env.</div>
         </div>
 
         <div class="field-group">
-          <label for="aiModelInput">Model ID</label>
-          <input type="text" id="aiModelInput" class="field-input" placeholder="openrouter/free" />
-          <div class="field-hint" id="aiModelHint">Suggested: <code>openrouter/free</code>, <code>meta-llama/llama-3.3-70b-instruct:free</code>, <code>qwen/qwen3-coder:free</code></div>
+          <label for="aiModelInput">Model</label>
+          <input type="text" id="aiModelInput" class="field-input" value="openrouter/free" />
+          <div class="field-hint" id="aiModelHint">Try: openrouter/free, meta-llama/llama-3.3-70b-instruct:free, qwen/qwen3-coder:free</div>
         </div>
 
         <div class="field-group">
-          <label for="aiToneSelect">Comic Storytelling Tone</label>
+          <label for="aiToneSelect">Story Tone</label>
           <select id="aiToneSelect" class="field-select">
-            <option value="indie graphic novel (witty, dramatic, grounded in real engineering banter)">Classic Indie Graphic Novel</option>
-            <option value="shonen manga action (high-stakes anime energy, rivals, power-ups, dramatic twists)">Shonen Manga Action</option>
-            <option value="hardboiled noir detective comic (rainy midnight monologue, cynical humor)">Midnight Tech Noir</option>
+            <option value="indie graphic novel (witty, dramatic, grounded in real engineering banter)">Indie Graphic Novel</option>
+            <option value="shonen manga action (high-stakes anime energy, rivals, power-ups)">Shonen Manga Action</option>
+            <option value="hardboiled noir detective comic (rainy midnight monologue, dry humor)">Midnight Tech Noir</option>
             <option value="chaotic startup comedy strip (sharp satire, deadpan punchlines)">Startup Comedy Strip</option>
           </select>
         </div>
 
         <div class="ai-actions-row">
           <button type="button" class="btn" id="aiTestBtn">Test Connection</button>
-          <button type="button" class="btn btn-ai" id="aiRewriteBtn">✨ Script Current Comic with AI</button>
+          <button type="button" class="btn btn-primary" id="aiRewriteBtn">✨ Script Comic with AI</button>
         </div>
 
         <div id="aiFeedback" class="ai-feedback"></div>
@@ -221,7 +186,8 @@
     </div>
   </div>
 
-  <script src="/comic-engine.js"></script>
-  <script src="/app.js"></script>
+  <script src="./comic-engine.js"></script>
+  <script src="./github-analyzer.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>

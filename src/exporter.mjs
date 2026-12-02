@@ -16,6 +16,7 @@ export function buildStandaloneHtml(story) {
   const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   const stylesCss = fs.readFileSync(path.join(PUBLIC_DIR, 'styles.css'), 'utf8');
   const engineJs = fs.readFileSync(path.join(PUBLIC_DIR, 'comic-engine.js'), 'utf8');
+  const ghJs = fs.readFileSync(path.join(PUBLIC_DIR, 'github-analyzer.js'), 'utf8');
   const appJs = fs.readFileSync(path.join(PUBLIC_DIR, 'app.js'), 'utf8');
 
   const safeTitle = String(story?.meta?.repoName || 'RepoSaga').replace(/[<>]/g, '');
@@ -26,13 +27,13 @@ export function buildStandaloneHtml(story) {
   );
 
   bundled = bundled.replace(
-    '<link rel="stylesheet" href="/styles.css" />',
+    /<link rel="stylesheet" href="\.?\/styles\.css" \/>/,
     `<style>\n${stylesCss}\n</style>`
   );
 
   bundled = bundled.replace(
-    '<script src="/comic-engine.js"></script>\n  <script src="/app.js"></script>',
-    `<script>window.__REPOSAGA_EMBEDDED_STORY__ = ${safeJsonForScript(story)};</script>\n  <script>\n${engineJs}\n</script>\n  <script>\n${appJs}\n</script>`
+    /<script src="\.?\/comic-engine\.js"><\/script>\s*<script src="\.?\/github-analyzer\.js"><\/script>\s*<script src="\.?\/app\.js"><\/script>/,
+    `<script>window.__REPOSAGA_EMBEDDED_STORY__ = ${safeJsonForScript(story)};</script>\n  <script>\n${engineJs}\n</script>\n  <script>\n${ghJs}\n</script>\n  <script>\n${appJs}\n</script>`
   );
 
   return bundled;

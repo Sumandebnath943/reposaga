@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import { loadEnvFile } from '../src/env.mjs';
 import { analyzeRepository } from '../src/analyzer.mjs';
 import { getDemoStory } from '../src/demo-story.mjs';
 import { buildStandaloneHtml } from '../src/exporter.mjs';
 import { startServer } from '../src/server.mjs';
+
+loadEnvFile();
 
 const args = process.argv.slice(2);
 let repoPath = null;
