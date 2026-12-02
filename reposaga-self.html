@@ -1,0 +1,2254 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="zine">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RepoSaga — reposaga Chronicle</title>
+  <style>
+/* RepoSaga — Indie Comic Zine Design System */
+
+:root {
+  --bg: #FAF6ED;
+  --paper: #FFFDF8;
+  --surface: #FFF9DB;
+  --ink: #141414;
+  --muted: #55524B;
+  --accent: #FF4D4F;
+  --accent-2: #FFD43B;
+  --accent-3: #1C7ED6;
+  --good: #2B8A3E;
+  --danger: #E03131;
+  --border: 3px solid var(--ink);
+  --shadow: 6px 6px 0 var(--ink);
+  --shadow-sm: 4px 4px 0 var(--ink);
+  --font-display: 'Impact', 'Haettenschweiler', 'Arial Narrow Bold', 'Arial Black', sans-serif;
+  --font-body: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+}
+
+[data-theme="noir"] {
+  --bg: #F1F3F5;
+  --paper: #FFFFFF;
+  --surface: #F8F9FA;
+  --ink: #0B0B0B;
+  --muted: #495057;
+  --accent: #E03131;
+  --accent-2: #E9ECEF;
+  --accent-3: #212529;
+}
+
+[data-theme="noir"] .panel-scene-svg,
+[data-theme="noir"] .avatar-svg,
+[data-theme="noir"] .duo-svg,
+[data-theme="noir"] .cover-team-svg {
+  filter: grayscale(0.88) contrast(1.22);
+}
+
+[data-theme="cyber"] {
+  --bg: #0E101C;
+  --paper: #171A2B;
+  --surface: #22263D;
+  --ink: #F8F9FA;
+  --muted: #A5ADCB;
+  --accent: #FF3366;
+  --accent-2: #FFE066;
+  --accent-3: #3BC9DB;
+  --shadow: 6px 6px 0 #FF3366;
+  --shadow-sm: 4px 4px 0 #3BC9DB;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 11%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: 1.45;
+  min-height: 100vh;
+}
+
+.app-shell {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px 18px 80px;
+}
+
+/* Top Toolbar */
+.top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--paper);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+  padding: 12px 16px;
+  margin-bottom: 22px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-stamp {
+  background: var(--accent);
+  color: #FFF;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  letter-spacing: 1px;
+  padding: 3px 10px;
+  border: 2.5px solid var(--ink);
+  transform: rotate(-2deg);
+}
+
+.brand-sub {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+}
+
+.repo-form {
+  display: flex;
+  flex: 1 1 360px;
+  gap: 8px;
+  max-width: 560px;
+}
+
+.repo-input {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 0.88rem;
+  padding: 9px 12px;
+  border: 2.5px solid var(--ink);
+  background: var(--bg);
+  color: var(--ink);
+  outline: none;
+}
+
+.repo-input:focus {
+  background: var(--paper);
+  box-shadow: 3px 3px 0 var(--accent-3);
+}
+
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.btn {
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 0.84rem;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 8px 13px;
+  border: 2.5px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.btn-primary {
+  background: var(--accent-2);
+  color: #141414;
+}
+
+.btn-accent {
+  background: var(--accent);
+  color: #FFF;
+}
+
+.btn-select {
+  font-weight: 700;
+  font-size: 0.82rem;
+  padding: 8px 10px;
+  border: 2.5px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.status-banner {
+  display: none;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: var(--border);
+  background: #FFE3E3;
+  color: #141414;
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+
+.status-banner.visible {
+  display: block;
+}
+
+.status-banner.info {
+  background: #D0EBFF;
+}
+
+/* Comic Cover Header */
+.comic-cover {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 20px;
+  background: var(--paper);
+  border: var(--border);
+  box-shadow: var(--shadow);
+  padding: 22px;
+  margin-bottom: 22px;
+  position: relative;
+  overflow: hidden;
+}
+
+.cover-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.issue-box {
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 0.78rem;
+  padding: 4px 9px;
+}
+
+.genre-pill {
+  background: var(--accent-2);
+  color: #141414;
+  border: 2px solid var(--ink);
+  font-weight: 900;
+  font-size: 0.76rem;
+  letter-spacing: 0.8px;
+  padding: 3px 9px;
+}
+
+.price-box {
+  border: 2px solid var(--ink);
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 900;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.cover-title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 4vw, 3.2rem);
+  line-height: 1.02;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.cover-tagline {
+  margin: 0 0 16px;
+  font-size: 1.02rem;
+  color: var(--muted);
+  font-weight: 600;
+  max-width: 60ch;
+}
+
+.cover-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(90px, 1fr));
+  gap: 10px;
+}
+
+.stat-chip {
+  background: var(--surface);
+  border: 2.5px solid var(--ink);
+  padding: 9px 10px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.stat-value {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  letter-spacing: 0.5px;
+}
+
+.stat-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cover-art-frame {
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  background: #FFD43B;
+  display: flex;
+  flex-direction: column;
+}
+
+.cover-team-svg {
+  width: 100%;
+  height: 100%;
+  min-height: 185px;
+  display: block;
+}
+
+/* Interactive Drama Timeline Bar */
+.timeline-deck {
+  background: var(--paper);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+  padding: 14px 16px;
+  margin-bottom: 22px;
+}
+
+.timeline-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.timeline-title {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+.timeline-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.timeline-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 58px;
+  padding: 6px 4px 2px;
+  border: 2px solid var(--ink);
+  background: var(--bg);
+  overflow-x: auto;
+}
+
+.t-bar {
+  flex: 1 0 8px;
+  min-height: 10px;
+  background: var(--accent-3);
+  border: 1.5px solid var(--ink);
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.t-bar.fix {
+  background: var(--accent);
+}
+
+.t-bar.night {
+  background: #7950F2;
+}
+
+.t-bar.release {
+  background: #12B886;
+}
+
+.t-bar.has-panel {
+  border-top: 4px solid var(--accent-2);
+}
+
+.t-bar:hover,
+.t-bar.active {
+  transform: scaleY(1.15);
+  background: var(--accent-2);
+  z-index: 2;
+}
+
+.timeline-readout {
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Navigation Tabs */
+.tabs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.tab-btn {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  padding: 9px 18px;
+  border: var(--border);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  background: var(--accent-2);
+  color: #141414;
+  transform: translate(-1px, -1px);
+}
+
+.view-section {
+  display: none;
+}
+
+.view-section.active {
+  display: block;
+}
+
+/* Chapter Banners */
+.chapter-block {
+  margin-bottom: 34px;
+}
+
+.chapter-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 13px 18px;
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 16px;
+}
+
+.chapter-banner h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  letter-spacing: 1px;
+  color: var(--accent-2);
+}
+
+.chapter-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  opacity: 0.9;
+}
+
+.chapter-dates {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  background: rgba(255, 255, 255, 0.12);
+  padding: 5px 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+}
+
+/* Asymmetric Comic Grid */
+.comic-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.comic-panel {
+  background: var(--paper);
+  border: var(--border);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.comic-panel:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+
+.comic-panel.wide {
+  grid-column: span 2;
+}
+
+.comic-panel.spotlight {
+  outline: 5px solid var(--accent);
+  outline-offset: 3px;
+  animation: popIn 0.28s ease;
+}
+
+@keyframes popIn {
+  0% { transform: scale(0.98); }
+  50% { transform: scale(1.01); }
+  100% { transform: scale(1); }
+}
+
+/* Tilted Narration Strip */
+.panel-caption-strip {
+  background: var(--accent-2);
+  color: #141414;
+  border-bottom: var(--border);
+  padding: 9px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.panel-badge {
+  background: #141414;
+  color: #FFD43B;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  flex-shrink: 0;
+}
+
+.panel-headline {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: 0.4px;
+  margin: 0;
+  flex: 1;
+}
+
+.panel-art-wrap {
+  position: relative;
+  border-bottom: var(--border);
+  overflow: hidden;
+  background: #141414;
+}
+
+.panel-scene-svg {
+  width: 100%;
+  aspect-ratio: 420 / 265;
+  height: auto;
+  display: block;
+}
+
+.comic-panel.wide .panel-scene-svg {
+  aspect-ratio: 640 / 265;
+  height: auto;
+}
+
+/* Speech Bubble cleanly below panel art with tail pointing up */
+.speech-bubble {
+  position: relative;
+  margin: 14px 14px 0;
+  background: #FFFFFF;
+  color: #141414;
+  border: 2.5px solid #141414;
+  border-radius: 16px;
+  padding: 9px 14px;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 700;
+  box-shadow: 3px 3px 0 #141414;
+  z-index: 2;
+}
+
+.speech-bubble::before {
+  content: '';
+  position: absolute;
+  top: -11px;
+  left: 28px;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-bottom: 11px solid #141414;
+}
+
+.speech-bubble::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: 30px;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 9px solid #FFFFFF;
+}
+
+.panel-footer {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  justify-content: space-between;
+}
+
+.panel-narration {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.panel-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--muted);
+  border-top: 2px dashed color-mix(in srgb, var(--ink) 25%, transparent);
+  padding-top: 8px;
+}
+
+.diff-pills {
+  display: flex;
+  gap: 6px;
+  font-weight: 800;
+}
+
+.diff-add { color: var(--good); }
+.diff-del { color: var(--danger); }
+
+/* Character Trading Cards */
+.section-heading {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  margin: 0 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.characters-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 18px;
+  margin-bottom: 32px;
+}
+
+.char-card {
+  background: var(--paper);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.char-card-top {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  border-bottom: var(--border);
+}
+
+.avatar-svg {
+  width: 96px;
+  height: 96px;
+  display: block;
+  border-right: var(--border);
+}
+
+.char-id {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.char-name {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 0.9rem;
+  word-break: break-all;
+}
+
+.char-role {
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--accent-3);
+  margin-top: 2px;
+}
+
+.char-path {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 4px;
+}
+
+.char-body {
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.traits-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.trait-badge {
+  font-size: 0.68rem;
+  font-weight: 900;
+  padding: 2px 6px;
+  border: 1.8px solid var(--ink);
+  background: var(--accent-2);
+  color: #141414;
+}
+
+.trait-badge.danger { background: #FFC9C9; }
+.trait-badge.ghost { background: #D0EBFF; }
+
+.char-bio {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.sparkline {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 24px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.spark-col {
+  flex: 1;
+  background: var(--accent-3);
+  border: 1.5px solid var(--ink);
+  min-height: 4px;
+}
+
+/* Duos Grid */
+.duos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 18px;
+  margin-bottom: 32px;
+}
+
+.duo-card {
+  background: var(--paper);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.duo-svg {
+  width: 100%;
+  height: 150px;
+  display: block;
+  border-bottom: var(--border);
+}
+
+.duo-info {
+  padding: 11px 14px;
+}
+
+.duo-names {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 0.86rem;
+}
+
+.duo-sub {
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+/* Authors strip */
+.authors-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.author-pill {
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  padding: 8px 13px;
+  font-size: 0.86rem;
+}
+
+/* Raw Commit Log Table */
+.log-table-wrap {
+  background: var(--paper);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+  overflow-x: auto;
+}
+
+.log-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.log-table th,
+.log-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 2px solid color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.log-table th {
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+}
+
+.log-table tr:hover td {
+  background: var(--surface);
+}
+
+/* Modal Inspector */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 10, 16, 0.72);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 999;
+}
+
+.modal-backdrop.open {
+  display: flex;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 680px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--paper);
+  border: var(--border);
+  box-shadow: 10px 10px 0 var(--ink);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--accent-2);
+  color: #141414;
+  border-bottom: var(--border);
+}
+
+.modal-body {
+  padding: 16px;
+}
+
+.modal-close {
+  background: #141414;
+  color: #FFF;
+  border: none;
+  font-weight: 900;
+  padding: 5px 11px;
+  cursor: pointer;
+}
+
+@media (max-width: 820px) {
+  .comic-cover {
+    grid-template-columns: 1fr;
+  }
+  .comic-grid {
+    grid-template-columns: 1fr;
+  }
+  .comic-panel.wide {
+    grid-column: span 1;
+  }
+  .cover-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+</style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Control Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-stamp">REPOSAGA</span>
+        <span class="brand-sub">100% Free Procedural Git Comic</span>
+      </div>
+
+      <form class="repo-form" id="repoForm">
+        <input
+          type="text"
+          id="repoPathInput"
+          class="repo-input"
+          placeholder="Paste local Git repo path (e.g. C:\code\my-app)"
+          autocomplete="off"
+        />
+        <button type="submit" class="btn btn-primary">Generate Comic</button>
+      </form>
+
+      <div class="toolbar-actions">
+        <button type="button" class="btn" id="demoBtn">Demo Story</button>
+        <button type="button" class="btn btn-accent" id="exportBtn">Export HTML</button>
+        <select id="themeSelect" class="btn-select" aria-label="Visual Theme">
+          <option value="zine">Indie Zine</option>
+          <option value="noir">Manga Noir</option>
+          <option value="cyber">Cyber Verse</option>
+        </select>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="status-banner"></div>
+
+    <!-- Comic Book Issue Cover -->
+    <section class="comic-cover">
+      <div>
+        <div class="cover-meta-row">
+          <span class="issue-box" id="coverIssue">ISSUE #1</span>
+          <span class="genre-pill" id="coverGenre">ORIGIN STORY</span>
+          <span class="price-box">PRICE: $0.00 • OFFLINE ART</span>
+        </div>
+        <h1 class="cover-title" id="coverTitle">Loading Chronicle...</h1>
+        <p class="cover-tagline" id="coverTagline"></p>
+
+        <div class="cover-stats">
+          <div class="stat-chip">
+            <span class="stat-value" id="statCommits">0</span>
+            <span class="stat-label">Commits</span>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-value" id="statAuthors">0</span>
+            <span class="stat-label">Authors</span>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-value diff-add" id="statAdded">+0</span>
+            <span class="stat-label">Lines Born</span>
+          </div>
+          <div class="stat-chip">
+            <span class="stat-value diff-del" id="statDeleted">-0</span>
+            <span class="stat-label">Lines Purged</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cover-art-frame" id="coverArtFrame"></div>
+    </section>
+
+    <!-- Interactive Drama Timeline -->
+    <section class="timeline-deck">
+      <div class="timeline-header">
+        <div class="timeline-title">Interactive Drama Timeline (Click Any Beat)</div>
+        <div class="timeline-controls">
+          <button type="button" class="btn btn-primary" id="playStoryBtn">▶ Auto-Play Saga</button>
+        </div>
+      </div>
+      <div class="timeline-bars" id="timelineBars"></div>
+      <div class="timeline-readout" id="timelineReadout">Hover or click commits to scrub history.</div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs-row">
+      <button type="button" class="tab-btn active" data-tab="comic">Comic Chronicle</button>
+      <button type="button" class="tab-btn" data-tab="cast">Cast &amp; Duos</button>
+      <button type="button" class="tab-btn" data-tab="log">Commit Log</button>
+    </nav>
+
+    <!-- View 1: Comic Chronicle -->
+    <main class="view-section active" data-view="comic">
+      <div id="chaptersContainer"></div>
+    </main>
+
+    <!-- View 2: Cast of Characters & Duos -->
+    <section class="view-section" data-view="cast">
+      <h2 class="section-heading">Starring File Characters</h2>
+      <div class="characters-grid" id="charactersGrid"></div>
+
+      <h2 class="section-heading">Inseparable Duos (Co-Change Bonds)</h2>
+      <div class="duos-grid" id="duosGrid"></div>
+
+      <h2 class="section-heading">Human Creators</h2>
+      <div class="authors-strip" id="authorsStrip"></div>
+    </section>
+
+    <!-- View 3: Raw Commit Log -->
+    <section class="view-section" data-view="log">
+      <div class="log-table-wrap">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>Hash</th>
+              <th>Date</th>
+              <th>Author</th>
+              <th>Commit Message</th>
+              <th>Diff</th>
+            </tr>
+          </thead>
+          <tbody id="rawLogBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Panel Commit Inspector Modal -->
+  <div class="modal-backdrop" id="inspectorModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <strong id="modalTitle" style="font-family:var(--font-display);font-size:1.15rem;letter-spacing:0.6px;">Panel Details</strong>
+        <button type="button" class="modal-close" id="modalCloseBtn">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>window.__REPOSAGA_EMBEDDED_STORY__ = {"meta":{"repoName":"reposaga","repoPath":"C:/Users/Admin/.gemini/antigravity/scratch/reposaga","totalCommits":4,"totalAuthors":1,"totalFiles":11,"totalPanels":3,"totalAdded":3749,"totalDeleted":8,"dateStart":"2026-12-02","dateEnd":"2026-12-02","genre":"INDIE ORIGIN STORY","tagline":"Fast moves, bold bets, and clean commits.","issueNumber":1,"generatedAt":"2026-12-02T05:55:03.675Z","isDemo":false},"authors":[{"name":"RepoSaga Builder","commits":4,"added":3749,"deleted":8,"lateNightCommits":0,"fixCommits":1,"title":"Lead Author"}],"characters":[{"path":"public/styles.css","basename":"styles.css","ext":".css","commits":2,"added":918,"deleted":6,"fixCommits":1,"lateNightCommits":0,"firstChapter":1,"lastChapter":1,"chapterActivity":[2],"netLines":912,"archetype":"Style Artist","archetypeIcon":"brush","accentColor":"#D6336C","isDeleted":false,"isProtagonist":true,"fixRatio":0.5,"traits":["PROTAGONIST"],"bio":"The beating heart of reposaga: 2 commits and 924 total churn.","seed":3605284982},{"path":"public/comic-engine.js","basename":"comic-engine.js","ext":".js","commits":2,"added":761,"deleted":2,"fixCommits":1,"lateNightCommits":0,"firstChapter":1,"lastChapter":1,"chapterActivity":[2],"netLines":759,"archetype":"Core Weaver","archetypeIcon":"spark","accentColor":"#1971C2","isDeleted":false,"isProtagonist":false,"fixRatio":0.5,"traits":["STEADY ALLY"],"bio":"Touched in 2 commits (+761 / -2).","seed":2527438676},{"path":"src/analyzer.mjs","basename":"analyzer.mjs","ext":".mjs","commits":1,"added":749,"deleted":0,"fixCommits":0,"lateNightCommits":0,"firstChapter":1,"lastChapter":1,"chapterActivity":[1],"netLines":749,"archetype":"Core Weaver","archetypeIcon":"spark","accentColor":"#1971C2","isDeleted":false,"isProtagonist":false,"fixRatio":0,"traits":["STEADY ALLY"],"bio":"Touched in 1 commit (+749 / -0).","seed":1790296346},{"path":"src/demo-story.mjs","basename":"demo-story.mjs","ext":".mjs","commits":1,"added":494,"deleted":0,"fixCommits":0,"lateNightCommits":0,"firstChapter":1,"lastChapter":1,"chapterActivity":[1],"netLines":494,"archetype":"Core Weaver","archetypeIcon":"spark","accentColor":"#1971C2","isDeleted":false,"isProtagonist":false,"fixRatio":0,"traits":["STEADY ALLY"],"bio":"Touched in 1 commit (+494 / -0).","seed":3796204435},{"path":"public/app.js","basename":"app.js","ext":".js","commits":1,"added":431,"deleted":0,"fixCommits":0,"lateNightCommits":0,"firstChapter":1,"lastChapter":1,"chapterActivity":[1],"netLines":431,"archetype":"Core Weaver","archetypeIcon":"spark","accentColor":"#1971C2","isDeleted":false,"isProtagonist":false,"fixRatio":0,"traits":["STEADY ALLY"],"bio":"Touched in 1 commit (+431 / -0).","seed":3534048013},{"path":"public/index.html","basename":"index.html","ext":".html","commits":1,"added":145,"deleted":0,"fixCommits":0,"lateNightCommits":0,"firstChapter":1,"lastChapter":1,"chapterActivity":[1],"netLines":145,"archetype":"UI Illusionist","archetypeIcon":"wand","accentColor":"#1C7ED6","isDeleted":false,"isProtagonist":false,"fixRatio":0,"traits":["STEADY ALLY"],"bio":"Touched in 1 commit (+145 / -0).","seed":4116337130},{"path":"src/server.mjs","basename":"server.mjs","ext":".mjs","commits":1,"added":123,"deleted":0,"fixCommits":0,"lateNightCommits":0,"firstChapter":1,"lastChapter":1,"chapterActivity":[1],"netLines":123,"archetype":"Core Weaver","archetypeIcon":"spark","accentColor":"#1971C2","isDeleted":false,"isProtagonist":false,"fixRatio":0,"traits":["STEADY ALLY"],"bio":"Touched in 1 commit (+123 / -0).","seed":1880592331},{"path":"bin/reposaga.mjs","basename":"reposaga.mjs","ext":".mjs","commits":1,"added":50,"deleted":0,"fixCommits":0,"lateNightCommits":0,"firstChapter":1,"lastChapter":1,"chapterActivity":[1],"netLines":50,"archetype":"Core Weaver","archetypeIcon":"spark","accentColor":"#1971C2","isDeleted":false,"isProtagonist":false,"fixRatio":0,"traits":["STEADY ALLY"],"bio":"Touched in 1 commit (+50 / -0).","seed":1160034185},{"path":"src/exporter.mjs","basename":"exporter.mjs","ext":".mjs","commits":1,"added":39,"deleted":0,"fixCommits":0,"lateNightCommits":0,"firstChapter":1,"lastChapter":1,"chapterActivity":[1],"netLines":39,"archetype":"Core Weaver","archetypeIcon":"spark","accentColor":"#1971C2","isDeleted":false,"isProtagonist":false,"fixRatio":0,"traits":["STEADY ALLY"],"bio":"Touched in 1 commit (+39 / -0).","seed":3974125633},{"path":"README.md","basename":"README.md","ext":".md","commits":1,"added":24,"deleted":0,"fixCommits":0,"lateNightCommits":0,"firstChapter":1,"lastChapter":1,"chapterActivity":[1],"netLines":24,"archetype":"Lore Chronicler","archetypeIcon":"scroll","accentColor":"#5C940D","isDeleted":false,"isProtagonist":false,"fixRatio":0,"traits":["STEADY ALLY"],"bio":"Touched in 1 commit (+24 / -0).","seed":418062562},{"path":"package.json","basename":"package.json","ext":".json","commits":1,"added":15,"deleted":0,"fixCommits":0,"lateNightCommits":0,"firstChapter":1,"lastChapter":1,"chapterActivity":[1],"netLines":15,"archetype":"Config Architect","archetypeIcon":"gear","accentColor":"#E67700","isDeleted":false,"isProtagonist":false,"fixRatio":0,"traits":["STEADY ALLY"],"bio":"Touched in 1 commit (+15 / -0).","seed":570657645}],"duos":[],"chapters":[{"id":"chapter-1","number":1,"title":"Act I: The Spark of Genesis","subtitle":"Where blank folders became a living codebase","mood":"hopeful","dateStart":"2026-12-02","dateEnd":"2026-12-02","commitCount":4,"added":3749,"deleted":8,"panels":[{"id":"panel-1-1","chapterNumber":1,"type":"GENESIS","layout":"wide","sfx":"ZAP!","badge":"ORIGIN STORY","headline":"In the Beginning, There Was `git init`","caption":"RepoSaga Builder ignited the repository with 4 founding files (+1,282 lines).","speechBubble":"feat: initial git history analyzer and demo chronicle","speakerFile":"src/analyzer.mjs","commitHash":"983b5c1","author":"RepoSaga Builder","date":"2026-12-02","hour":11,"added":1282,"deleted":0,"filesChanged":4,"featuredFiles":["src/analyzer.mjs","src/demo-story.mjs","README.md"],"rawMessage":"feat: initial git history analyzer and demo chronicle"},{"id":"panel-1-2","chapterNumber":1,"type":"REFACTOR_STORM","layout":"normal","sfx":"BOOM!","badge":"REFACTOR STORM","headline":"Tectonic Shift: 1,699 Lines Reshaped","caption":"RepoSaga Builder tore open 6 files (+1699 / -0).","speechBubble":"release: v1.0.0 interactive comic UI, server, and standalone HTML exporter","speakerFile":"public/styles.css","commitHash":"521eafd","author":"RepoSaga Builder","date":"2026-12-02","hour":11,"added":1699,"deleted":0,"filesChanged":6,"featuredFiles":["public/styles.css","public/app.js","public/index.html"],"rawMessage":"release: v1.0.0 interactive comic UI, server, and standalone HTML exporter"},{"id":"panel-1-3","chapterNumber":1,"type":"BOSS_FIGHT","layout":"normal","sfx":"POW!","badge":"BUG BOSS FIGHT","headline":"A Wild Bug Appears!","caption":"RepoSaga Builder struck back in comic-engine.js.","speechBubble":"fix: refine SVG aspect ratios, speech bubble spacing, and Windows safe.direct…","speakerFile":"public/styles.css","commitHash":"001ac99","author":"RepoSaga Builder","date":"2026-12-02","hour":11,"added":9,"deleted":8,"filesChanged":2,"featuredFiles":["public/styles.css","public/comic-engine.js"],"rawMessage":"fix: refine SVG aspect ratios, speech bubble spacing, and Windows safe.directory handling"}]}],"timeline":[{"index":0,"hash":"983b5c1","date":"2026-12-02","author":"RepoSaga Builder","subject":"feat: initial git history analyzer and demo chronicle","added":1282,"deleted":0,"churn":1282,"isFix":false,"isLateNight":false,"isRelease":false,"isRevert":false,"chapterNumber":1,"panelId":"panel-1-1"},{"index":1,"hash":"c46203f","date":"2026-12-02","author":"RepoSaga Builder","subject":"feat: add procedural SVG comic art engine","added":759,"deleted":0,"churn":759,"isFix":false,"isLateNight":false,"isRelease":false,"isRevert":false,"chapterNumber":1,"panelId":null},{"index":2,"hash":"521eafd","date":"2026-12-02","author":"RepoSaga Builder","subject":"release: v1.0.0 interactive comic UI, server, and standalone HTML exp…","added":1699,"deleted":0,"churn":1699,"isFix":false,"isLateNight":false,"isRelease":true,"isRevert":false,"chapterNumber":1,"panelId":"panel-1-2"},{"index":3,"hash":"001ac99","date":"2026-12-02","author":"RepoSaga Builder","subject":"fix: refine SVG aspect ratios, speech bubble spacing, and Windows saf…","added":9,"deleted":8,"churn":17,"isFix":true,"isLateNight":false,"isRelease":false,"isRevert":false,"chapterNumber":1,"panelId":"panel-1-3"}]};</script>
+  <script>
+// RepoSaga Procedural SVG Comic Art Engine
+// 100% Free, Offline, Deterministic Vector Comic Generator
+
+(function (global) {
+  let uidCounter = 1;
+  function uid(prefix) {
+    return `${prefix}_${uidCounter++}`;
+  }
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function seededRand(seed) {
+    let s = (seed >>> 0) || 1337;
+    return () => {
+      s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  function hashPath(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h >>> 0);
+  }
+
+  const SUIT_PALETTES = [
+    { main: '#FF4D4F', light: '#FF9E9F', accent: '#FFD43B' },
+    { main: '#228BE6', light: '#A5D8FF', accent: '#FFE066' },
+    { main: '#12B886', light: '#96F2D7', accent: '#FFD43B' },
+    { main: '#7950F2', light: '#D0BFFF', accent: '#63E6BE' },
+    { main: '#F76707', light: '#FFD8A8', accent: '#3BC9DB' },
+    { main: '#E64980', light: '#FCC2D7', accent: '#FFE066' },
+    { main: '#15AABF', light: '#99E9F2', accent: '#FF922B' },
+    { main: '#82C91E', light: '#D8F5A2', accent: '#FF6B6B' },
+  ];
+
+  const SKIN_TONES = ['#FFE3C2', '#F5CBA7', '#E0AC69', '#C68642', '#B5D8FF', '#D3F9D8'];
+
+  function fallbackCharacter(filePath) {
+    const clean = filePath || 'index.js';
+    const base = clean.split(/[\\/]/).pop();
+    const ext = base.includes('.') ? '.' + base.split('.').pop().toLowerCase() : '';
+    let icon = 'spark';
+    if (base.toLowerCase().includes('test')) icon = 'shield';
+    else if (['.css', '.scss'].includes(ext)) icon = 'brush';
+    else if (['.tsx', '.jsx', '.html', '.vue'].includes(ext)) icon = 'wand';
+    else if (['.sql', '.prisma'].includes(ext)) icon = 'vault';
+    else if (['.json', '.yml', '.yaml'].includes(ext)) icon = 'gear';
+    else if (['.py', '.go', '.rs', '.java'].includes(ext)) icon = 'sword';
+    else if (['.md', '.txt'].includes(ext)) icon = 'scroll';
+
+    return {
+      path: clean,
+      basename: base,
+      ext,
+      archetype: 'Code Hero',
+      archetypeIcon: icon,
+      commits: 1,
+      fixCommits: 0,
+      fixRatio: 0,
+      lateNightCommits: 0,
+      isDeleted: false,
+      isProtagonist: false,
+      seed: hashPath(clean),
+    };
+  }
+
+  // Draw an expressive procedural comic character inside a 140x160 local coordinate space
+  function drawCharacterFigure(char, { x = 0, y = 0, scale = 1, flip = false, emotion = null } = {}) {
+    const c = char || fallbackCharacter('main.ts');
+    const seed = c.seed || hashPath(c.path || 'hero');
+    const pal = SUIT_PALETTES[seed % SUIT_PALETTES.length];
+    const skin = SKIN_TONES[(seed >> 3) % SKIN_TONES.length];
+    const ink = '#141414';
+    const isGhost = !!c.isDeleted;
+    const isScarred = (c.fixRatio >= 0.3 && (c.fixCommits || 0) >= 2) || (c.traits || []).includes('BATTLE-SCARRED');
+    const isNight = (c.lateNightCommits || 0) >= 2 || (c.traits || []).includes('NIGHT OWL');
+    const isKing = !!c.isProtagonist;
+    const icon = c.archetypeIcon || 'spark';
+
+    const opacity = isGhost ? '0.78' : '1';
+    const bodyFill = isGhost ? '#D0EBFF' : pal.main;
+    const headFill = isGhost ? '#E7F5FF' : skin;
+    const capeFill = isGhost ? '#A5D8FF' : pal.accent;
+
+    let parts = [];
+
+    // Ghostly aura
+    if (isGhost) {
+      parts.push(`
+        <ellipse cx="70" cy="88" rx="48" ry="62" fill="#74C0FC" opacity="0.22"/>
+        <ellipse cx="70" cy="14" rx="22" ry="6" fill="none" stroke="#FFD43B" stroke-width="3.5"/>
+      `);
+    }
+
+    // Dynamic Hero Cape behind body
+    parts.push(`
+      <path d="M40 86 Q20 112 14 142 Q44 134 70 140 Q96 134 126 142 Q120 112 100 86 Z"
+        fill="${capeFill}" stroke="${ink}" stroke-width="3.5" stroke-linejoin="round"/>
+    `);
+
+    // Body torso (or wispy ghost tail)
+    if (isGhost) {
+      parts.push(`
+        <path d="M42 84 C42 74 98 74 98 84 L104 138 Q92 126 82 138 Q70 126 58 138 Q48 126 36 138 Z"
+          fill="${bodyFill}" stroke="${ink}" stroke-width="3.5" stroke-linejoin="round"/>
+      `);
+    } else {
+      parts.push(`
+        <rect x="40" y="82" width="60" height="54" rx="16" fill="${bodyFill}" stroke="${ink}" stroke-width="3.5"/>
+        <rect x="44" y="106" width="52" height="10" fill="${ink}"/>
+        <rect x="61" y="103" width="18" height="16" rx="3" fill="${pal.accent}" stroke="${ink}" stroke-width="2.5"/>
+      `);
+    }
+
+    // Chest emblem by archetype
+    const emblemMap = {
+      spark: `<polygon points="70,86 64,96 71,96 67,104 77,93 70,93" fill="${pal.accent}" stroke="${ink}" stroke-width="1.5"/>`,
+      shield: `<path d="M62 87 L78 87 L76 99 L70 104 L64 99 Z" fill="${pal.accent}" stroke="${ink}" stroke-width="1.8"/>`,
+      wand: `<polygon points="70,85 73,92 80,92 74,97 76,104 70,99 64,104 66,97 60,92 67,92" fill="${pal.accent}" stroke="${ink}" stroke-width="1.6"/>`,
+      brush: `<circle cx="70" cy="95" r="7" fill="${pal.accent}" stroke="${ink}" stroke-width="1.8"/><circle cx="70" cy="95" r="2.5" fill="${ink}"/>`,
+      vault: `<circle cx="70" cy="92" r="5" fill="${pal.accent}" stroke="${ink}" stroke-width="1.8"/><polygon points="67,95 73,95 75,103 65,103" fill="${pal.accent}" stroke="${ink}" stroke-width="1.5"/>`,
+      gear: `<circle cx="70" cy="95" r="7" fill="none" stroke="${pal.accent}" stroke-width="4" stroke-dasharray="4 3"/>`,
+      sword: `<path d="M70 85 L73 99 L70 103 L67 99 Z" fill="${pal.accent}" stroke="${ink}" stroke-width="1.5"/>`,
+      scroll: `<rect x="62" y="88" width="16" height="13" rx="2" fill="#FFF9DB" stroke="${ink}" stroke-width="1.8"/>`,
+      orb: `<circle cx="70" cy="95" r="7" fill="${pal.light}" stroke="${ink}" stroke-width="1.8"/>`,
+    };
+    parts.push(emblemMap[icon] || emblemMap.spark);
+
+    // Arms
+    parts.push(`
+      <path d="M41 92 Q24 102 28 118" fill="none" stroke="${ink}" stroke-width="10" stroke-linecap="round"/>
+      <path d="M41 92 Q24 102 28 118" fill="none" stroke="${bodyFill}" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M99 92 Q116 102 112 118" fill="none" stroke="${ink}" stroke-width="10" stroke-linecap="round"/>
+      <path d="M99 92 Q116 102 112 118" fill="none" stroke="${bodyFill}" stroke-width="4.5" stroke-linecap="round"/>
+    `);
+
+    // Head base (robot square for orb/gear, rounded hero head otherwise)
+    if (icon === 'orb') {
+      parts.push(`
+        <line x1="70" y1="22" x2="70" y2="36" stroke="${ink}" stroke-width="3.5"/>
+        <circle cx="70" cy="19" r="5" fill="${pal.accent}" stroke="${ink}" stroke-width="2.5"/>
+        <rect x="38" y="34" width="64" height="50" rx="12" fill="${pal.light}" stroke="${ink}" stroke-width="3.5"/>
+        <rect x="46" y="43" width="48" height="30" rx="6" fill="#1E293B" stroke="${ink}" stroke-width="2.5"/>
+      `);
+    } else {
+      parts.push(`
+        <circle cx="70" cy="57" r="29" fill="${headFill}" stroke="${ink}" stroke-width="3.5"/>
+      `);
+    }
+
+    // Archetype Headgear
+    if (icon === 'wand') {
+      // Wizard hat
+      parts.push(`
+        <path d="M32 42 Q70 32 108 42 L74 4 Z" fill="${pal.main}" stroke="${ink}" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M44 38 Q70 32 96 38" fill="none" stroke="${pal.accent}" stroke-width="4"/>
+      `);
+    } else if (icon === 'brush') {
+      // Artist beret
+      parts.push(`
+        <path d="M36 42 C34 22 92 16 104 38 C90 44 50 46 36 42 Z" fill="${pal.main}" stroke="${ink}" stroke-width="3.5"/>
+        <path d="M68 24 L73 16" stroke="${ink}" stroke-width="3.5" stroke-linecap="round"/>
+      `);
+    } else if (icon === 'shield' || icon === 'sword') {
+      // Knight helm crest & brow
+      parts.push(`
+        <path d="M40 50 C40 24 100 24 100 50 L92 44 L70 50 L48 44 Z" fill="${pal.main}" stroke="${ink}" stroke-width="3.5" stroke-linejoin="round"/>
+        <path d="M66 28 Q70 8 84 18 Q76 26 74 30 Z" fill="${pal.accent}" stroke="${ink}" stroke-width="2.8"/>
+      `);
+    } else if (icon === 'gear') {
+      // Steampunk goggles on forehead
+      parts.push(`
+        <rect x="40" y="32" width="60" height="10" rx="4" fill="#495057" stroke="${ink}" stroke-width="2.5"/>
+        <circle cx="56" cy="37" r="10" fill="#FFD43B" stroke="${ink}" stroke-width="3"/>
+        <circle cx="84" cy="37" r="10" fill="#FFD43B" stroke="${ink}" stroke-width="3"/>
+        <circle cx="56" cy="37" r="5" fill="#A5D8FF"/>
+        <circle cx="84" cy="37" r="5" fill="#A5D8FF"/>
+      `);
+    } else if (icon === 'vault') {
+      // Mystic hood
+      parts.push(`
+        <path d="M36 66 C34 24 106 24 104 66 C98 42 86 34 70 34 C54 34 42 42 36 66 Z" fill="${pal.main}" stroke="${ink}" stroke-width="3.5"/>
+      `);
+    } else if (icon === 'spark') {
+      // Sleek comic hair + hero visor strip
+      parts.push(`
+        <path d="M40 48 C42 22 98 20 100 48 L88 38 L78 44 L64 36 L52 44 Z" fill="${ink}" stroke="${ink}" stroke-width="2"/>
+      `);
+    } else if (icon === 'scroll') {
+      // Scholar hair + glasses
+      parts.push(`
+        <path d="M42 45 C46 24 94 24 98 45 Q70 36 42 45 Z" fill="#5C3D2E" stroke="${ink}" stroke-width="2.5"/>
+      `);
+    }
+
+    // Golden Crown for Top Protagonist!
+    if (isKing && !isGhost) {
+      parts.push(`
+        <polygon points="48,30 52,11 63,22 70,7 77,22 88,11 92,30"
+          fill="#FFD43B" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>
+        <circle cx="70" cy="22" r="3" fill="#FF4D4F"/>
+      `);
+    }
+
+    // Face / Eyes / Mouth
+    const effectiveEmotion = emotion || (isGhost ? 'ghost' : isScarred ? 'fierce' : isKing ? 'proud' : 'happy');
+    const eyeColor = icon === 'orb' ? '#63E6BE' : ink;
+
+    if (effectiveEmotion === 'ghost') {
+      parts.push(`
+        <path d="M55 56 Q60 51 65 56" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+        <path d="M75 56 Q80 51 85 56" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+        <ellipse cx="70" cy="69" rx="5" ry="4" fill="${ink}"/>
+      `);
+    } else if (effectiveEmotion === 'shocked') {
+      parts.push(`
+        <circle cx="59" cy="56" r="5.5" fill="#FFF" stroke="${ink}" stroke-width="2.5"/>
+        <circle cx="59" cy="56" r="2" fill="${ink}"/>
+        <circle cx="81" cy="56" r="5.5" fill="#FFF" stroke="${ink}" stroke-width="2.5"/>
+        <circle cx="81" cy="56" r="2" fill="${ink}"/>
+        <ellipse cx="70" cy="70" rx="6" ry="7" fill="${ink}"/>
+        <path d="M104 42 Q112 52 104 58 Q96 52 104 42 Z" fill="#74C0FC" stroke="${ink}" stroke-width="2"/>
+      `);
+    } else if (effectiveEmotion === 'fierce') {
+      parts.push(`
+        <circle cx="59" cy="57" r="4" fill="${eyeColor}"/>
+        <circle cx="81" cy="57" r="4" fill="${eyeColor}"/>
+        <line x1="52" y1="49" x2="66" y2="53" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+        <line x1="88" y1="49" x2="74" y2="53" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M60 70 Q70 65 80 70" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
+      `);
+    } else {
+      parts.push(`
+        <circle cx="59" cy="57" r="4.2" fill="${eyeColor}"/>
+        <circle cx="81" cy="57" r="4.2" fill="${eyeColor}"/>
+        <circle cx="60.5" cy="55.5" r="1.4" fill="#FFF"/>
+        <circle cx="82.5" cy="55.5" r="1.4" fill="#FFF"/>
+        <path d="M59 68 Q70 77 81 68" fill="none" stroke="${icon === 'orb' ? '#63E6BE' : ink}" stroke-width="3" stroke-linecap="round"/>
+      `);
+    }
+
+    // Scholar glasses
+    if (icon === 'scroll') {
+      parts.push(`
+        <circle cx="59" cy="57" r="8" fill="none" stroke="${ink}" stroke-width="2.4"/>
+        <circle cx="81" cy="57" r="8" fill="none" stroke="${ink}" stroke-width="2.4"/>
+        <line x1="67" y1="57" x2="73" y2="57" stroke="${ink}" stroke-width="2.4"/>
+      `);
+    }
+
+    // Battle-Scarred Band-Aid
+    if (isScarred && icon !== 'orb') {
+      parts.push(`
+        <g transform="translate(83, 62) rotate(-22)">
+          <rect x="-8" y="-3.5" width="16" height="7" rx="2" fill="#FFF3BF" stroke="${ink}" stroke-width="1.8"/>
+          <line x1="-2" y1="-3" x2="-2" y2="3" stroke="#E67700" stroke-width="1.2"/>
+          <line x1="2" y1="-3" x2="2" y2="3" stroke="#E67700" stroke-width="1.2"/>
+        </g>
+      `);
+    }
+
+    // Night Owl Coffee Mug held in hand
+    if (isNight && !isGhost) {
+      parts.push(`
+        <g transform="translate(103, 102)">
+          <rect x="0" y="6" width="16" height="17" rx="3" fill="#FFF9DB" stroke="${ink}" stroke-width="2.5"/>
+          <path d="M16 10 C22 10 22 19 16 19" fill="none" stroke="${ink}" stroke-width="2.5"/>
+          <path d="M5 3 Q7 -2 5 -5 M11 3 Q13 -2 11 -5" fill="none" stroke="#868E96" stroke-width="2" stroke-linecap="round"/>
+        </g>
+      `);
+    }
+
+    const flipTransform = flip ? `translate(${x + 140 * scale}, ${y}) scale(${-scale}, ${scale})` : `translate(${x}, ${y}) scale(${scale})`;
+    return `<g transform="${flipTransform}" opacity="${opacity}">${parts.join('')}</g>`;
+  }
+
+  // Standalone avatar SVG for Character Cards
+  function renderCharacterAvatar(character) {
+    const id = uid('av');
+    const bgPal = SUIT_PALETTES[(character.seed || 7) % SUIT_PALETTES.length];
+    return `
+      <svg viewBox="0 0 160 160" class="avatar-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${esc(character.basename)}">
+        <defs>
+          <pattern id="${id}_dots" width="8" height="8" patternUnits="userSpaceOnUse">
+            <circle cx="4" cy="4" r="1.6" fill="#141414" opacity="0.12"/>
+          </pattern>
+        </defs>
+        <rect width="160" height="160" fill="${character.isDeleted ? '#E7F5FF' : bgPal.light}"/>
+        <rect width="160" height="160" fill="url(#${id}_dots)"/>
+        <polygon points="0,126 160,104 160,160 0,160" fill="#141414" opacity="0.08"/>
+        ${drawCharacterFigure(character, { x: 10, y: 12, scale: 1 })}
+      </svg>
+    `;
+  }
+
+  // Starburst comic SFX helper
+  function drawStarburst(cx, cy, rOuter, rInner, spikes, text, fill = '#FFD43B', textColor = '#141414', rotate = -8) {
+    const pts = [];
+    for (let i = 0; i < spikes * 2; i++) {
+      const r = i % 2 === 0 ? rOuter : rInner;
+      const angle = (Math.PI * i) / spikes - Math.PI / 2;
+      pts.push(`${(cx + Math.cos(angle) * r).toFixed(1)},${(cy + Math.sin(angle) * r).toFixed(1)}`);
+    }
+    const fontSize = text.length > 7 ? 13 : 16;
+    return `
+      <g transform="rotate(${rotate} ${cx} ${cy})">
+        <polygon points="${pts.join(' ')}" fill="#141414" transform="translate(4,4)"/>
+        <polygon points="${pts.join(' ')}" fill="${fill}" stroke="#141414" stroke-width="3" stroke-linejoin="round"/>
+        <text x="${cx}" y="${cy + 5}" text-anchor="middle" font-family="'Bangers', 'Impact', 'Arial Black', sans-serif"
+          font-size="${fontSize}" letter-spacing="1" fill="${textColor}" stroke="${textColor === '#FFF' ? '#141414' : 'none'}" stroke-width="0.6">${esc(text)}</text>
+      </g>
+    `;
+  }
+
+  // Speed lines radiating from focal point
+  function drawSpeedLines(w, h, cx, cy, count, color = '#141414', opacity = 0.14) {
+    const lines = [];
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2;
+      const r1 = 75 + (i % 3) * 20;
+      const r2 = Math.max(w, h) * 1.1;
+      const x1 = cx + Math.cos(angle) * r1;
+      const y1 = cy + Math.sin(angle) * r1;
+      const x2 = cx + Math.cos(angle) * r2;
+      const y2 = cy + Math.sin(angle) * r2;
+      lines.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${color}" stroke-width="${i % 2 === 0 ? 2.5 : 1.2}" opacity="${opacity}"/>`);
+    }
+    return lines.join('');
+  }
+
+  // Menacing Comic Bug Monster for BOSS_FIGHT panels
+  function drawBugMonster(x, y, scale = 1) {
+    const ink = '#141414';
+    return `
+      <g transform="translate(${x}, ${y}) scale(${scale})">
+        <!-- Legs -->
+        <path d="M26 70 L4 58 L0 74 M24 88 L2 88 L0 104 M30 104 L10 116 L14 130" fill="none" stroke="${ink}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M114 70 L136 58 L140 74 M116 88 L138 88 L140 104 M110 104 L130 116 L126 130" fill="none" stroke="${ink}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <!-- Antennae -->
+        <path d="M52 34 Q40 8 24 14 M88 34 Q100 8 116 14" fill="none" stroke="${ink}" stroke-width="4.5" stroke-linecap="round"/>
+        <circle cx="24" cy="14" r="5" fill="#FF4D4F" stroke="${ink}" stroke-width="2.5"/>
+        <circle cx="116" cy="14" r="5" fill="#FF4D4F" stroke="${ink}" stroke-width="2.5"/>
+        <!-- Carapace -->
+        <ellipse cx="70" cy="82" rx="46" ry="48" fill="#2B2D42" stroke="${ink}" stroke-width="4"/>
+        <path d="M32 64 Q70 50 108 64" fill="none" stroke="#FF4D4F" stroke-width="4"/>
+        <line x1="70" y1="57" x2="70" y2="128" stroke="${ink}" stroke-width="3.5"/>
+        <!-- Glitch spots -->
+        <rect x="40" y="76" width="16" height="8" fill="#FF4D4F" stroke="${ink}" stroke-width="2"/>
+        <rect x="84" y="92" width="14" height="8" fill="#FFD43B" stroke="${ink}" stroke-width="2"/>
+        <!-- Glowing Angry Eyes -->
+        <polygon points="44,44 64,52 48,58" fill="#FF4D4F" stroke="${ink}" stroke-width="2.5"/>
+        <polygon points="96,44 76,52 92,58" fill="#FF4D4F" stroke="${ink}" stroke-width="2.5"/>
+        <!-- Jagged Fangs -->
+        <path d="M48 110 L56 102 L63 112 L70 102 L77 112 L84 102 L92 110" fill="#FFF" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>
+      </g>
+    `;
+  }
+
+  // Skyline of lines added / deleted as graphic city silhouette
+  function drawCodeSkyline(w, h, seed, added, deleted, color = '#141414', opacity = 0.16) {
+    const rand = seededRand(seed);
+    const bars = [];
+    const cols = Math.floor(w / 26);
+    for (let i = 0; i < cols; i++) {
+      const bh = 24 + Math.floor(rand() * 78);
+      const bx = i * 26;
+      const bw = 20;
+      bars.push(`<rect x="${bx}" y="${h - bh}" width="${bw}" height="${bh}" fill="${color}" opacity="${opacity}"/>`);
+      if (rand() > 0.45) {
+        bars.push(`<rect x="${bx + 4}" y="${h - bh + 8}" width="4" height="4" fill="#FFD43B" opacity="0.6"/>`);
+        bars.push(`<rect x="${bx + 12}" y="${h - bh + 18}" width="4" height="4" fill="#FFD43B" opacity="0.5"/>`);
+      }
+    }
+    return bars.join('');
+  }
+
+  // Full Comic Scene Panel SVG
+  function renderComicPanelArt(panel, charactersByPath) {
+    const id = uid('pnl');
+    const isWide = panel.layout === 'wide';
+    const W = isWide ? 640 : 420;
+    const H = 265;
+    const seed = hashPath((panel.commitHash || '') + (panel.headline || ''));
+    const rand = seededRand(seed);
+
+    const featured = (panel.featuredFiles || []).map((fp) => charactersByPath.get(fp) || fallbackCharacter(fp));
+    const hero1 = featured[0] || fallbackCharacter(panel.speakerFile || 'main.ts');
+    const hero2 = featured[1] || null;
+
+    let bg = '';
+    let midground = '';
+    let actors = '';
+    let overlay = '';
+
+    switch (panel.type) {
+      case 'GENESIS': {
+        bg = `
+          <defs>
+            <linearGradient id="${id}_sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#FF922B"/>
+              <stop offset="55%" stop-color="#FFD43B"/>
+              <stop offset="100%" stop-color="#FFF9DB"/>
+            </linearGradient>
+            <pattern id="${id}_ht" width="9" height="9" patternUnits="userSpaceOnUse">
+              <circle cx="4" cy="4" r="1.7" fill="#D9480F" opacity="0.18"/>
+            </pattern>
+          </defs>
+          <rect width="${W}" height="${H}" fill="url(#${id}_sky)"/>
+          <rect width="${W}" height="${H}" fill="url(#${id}_ht)"/>
+          <circle cx="${W * 0.5}" cy="${H * 0.78}" r="115" fill="#FFF3BF" stroke="#141414" stroke-width="3.5"/>
+          ${drawSpeedLines(W, H, W * 0.5, H * 0.78, 28, '#D9480F', 0.22)}
+        `;
+        midground = `
+          ${drawCodeSkyline(W, H, seed, panel.added, panel.deleted, '#141414', 0.22)}
+          <rect x="0" y="${H - 36}" width="${W}" height="36" fill="#212529" stroke="#141414" stroke-width="3"/>
+          <text x="${W - 18}" y="${H - 13}" text-anchor="end" font-family="'Courier New', monospace" font-size="13" font-weight="bold" fill="#63E6BE">&gt; git init &amp;&amp; git commit -m "Genesis"</text>
+        `;
+        actors = `
+          ${drawCharacterFigure(hero1, { x: W * 0.5 - 75, y: 76, scale: 1.05, emotion: 'proud' })}
+          ${hero2 ? drawCharacterFigure(hero2, { x: W * 0.5 + 78, y: 98, scale: 0.85, flip: true }) : ''}
+        `;
+        overlay = drawStarburst(W - 88, 64, 52, 32, 10, panel.sfx || 'ZAP!', '#FF4D4F', '#FFF', 10);
+        break;
+      }
+
+      case 'REFACTOR_STORM': {
+        bg = `
+          <defs>
+            <linearGradient id="${id}_sky" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#3B5BDB"/>
+              <stop offset="60%" stop-color="#7048E8"/>
+              <stop offset="100%" stop-color="#F06595"/>
+            </linearGradient>
+            <pattern id="${id}_ht" width="8" height="8" patternUnits="userSpaceOnUse">
+              <circle cx="4" cy="4" r="1.5" fill="#141414" opacity="0.22"/>
+            </pattern>
+          </defs>
+          <rect width="${W}" height="${H}" fill="url(#${id}_sky)"/>
+          <rect width="${W}" height="${H}" fill="url(#${id}_ht)"/>
+          ${drawSpeedLines(W, H, W * 0.38, H * 0.5, 32, '#FFF', 0.18)}
+        `;
+        // Flying code shards + lightning
+        const tokens = ['{ }', '=>', 'AST', 'DIFF', 'V2', 'async'];
+        const shards = tokens.map((tk, i) => {
+          const sx = 50 + ((i * 95) % (W - 110));
+          const sy = 34 + (i % 3) * 58;
+          const rot = -24 + i * 11;
+          return `
+            <g transform="translate(${sx},${sy}) rotate(${rot})">
+              <rect x="0" y="0" width="52" height="24" rx="4" fill="#FFF9DB" stroke="#141414" stroke-width="2.5"/>
+              <text x="26" y="16" text-anchor="middle" font-family="monospace" font-size="12" font-weight="bold" fill="#141414">${tk}</text>
+            </g>
+          `;
+        }).join('');
+        midground = `
+          <polygon points="${W * 0.58},0 ${W * 0.49},108 ${W * 0.57},108 ${W * 0.44},235 ${W * 0.65},94 ${W * 0.56},94 ${W * 0.67},0"
+            fill="#FFD43B" stroke="#141414" stroke-width="3.5" stroke-linejoin="round"/>
+          ${shards}
+          <path d="M0 ${H - 28} L${W * 0.45} ${H - 42} L${W * 0.52} ${H - 24} L${W} ${H - 38} L${W} ${H} L0 ${H} Z" fill="#141414"/>
+        `;
+        actors = `
+          ${drawCharacterFigure(hero1, { x: isWide ? 115 : 44, y: 84, scale: 1.02, emotion: 'fierce' })}
+          ${hero2 ? drawCharacterFigure(hero2, { x: W - 180, y: 96, scale: 0.88, flip: true, emotion: 'fierce' }) : ''}
+        `;
+        overlay = drawStarburst(W * 0.54, 62, 54, 34, 11, panel.sfx || 'BOOM!', '#FFD43B', '#141414', -10);
+        break;
+      }
+
+      case 'BOSS_FIGHT': {
+        bg = `
+          <defs>
+            <pattern id="${id}_ht" width="8" height="8" patternUnits="userSpaceOnUse">
+              <circle cx="4" cy="4" r="1.6" fill="#141414" opacity="0.16"/>
+            </pattern>
+          </defs>
+          <rect width="${W}" height="${H}" fill="#FFF0F6"/>
+          <polygon points="0,0 ${W * 0.56},0 ${W * 0.44},${H} 0,${H}" fill="#D0EBFF"/>
+          <polygon points="${W * 0.56},0 ${W},0 ${W},${H} ${W * 0.44},${H}" fill="#FFC9C9"/>
+          <rect width="${W}" height="${H}" fill="url(#${id}_ht)"/>
+          <line x1="${W * 0.56}" y1="0" x2="${W * 0.44}" y2="${H}" stroke="#141414" stroke-width="5"/>
+        `;
+        // Boss HP bar
+        midground = `
+          <g transform="translate(${W - 156}, 16)">
+            <rect x="0" y="0" width="140" height="22" rx="4" fill="#141414"/>
+            <rect x="4" y="4" width="66" height="14" rx="2" fill="#FF4D4F"/>
+            <text x="72" y="15" font-family="'Arial Black', sans-serif" font-size="10" fill="#FFF">BUG HP</text>
+          </g>
+          <rect x="0" y="${H - 26}" width="${W}" height="26" fill="#212529"/>
+        `;
+        actors = `
+          ${drawCharacterFigure(hero1, { x: isWide ? 82 : 20, y: 84, scale: 1.0, emotion: 'fierce' })}
+          ${drawBugMonster(W - (isWide ? 220 : 165), 88, 1.05)}
+        `;
+        overlay = drawStarburst(W * 0.5, 118, 46, 28, 9, panel.sfx || 'POW!', '#FFD43B', '#141414', 6);
+        break;
+      }
+
+      case 'MASS_PURGE': {
+        bg = `
+          <defs>
+            <linearGradient id="${id}_sky" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#FFF5F5"/>
+              <stop offset="55%" stop-color="#FFA8A8"/>
+              <stop offset="100%" stop-color="#C92A2A"/>
+            </linearGradient>
+            <pattern id="${id}_ht" width="8" height="8" patternUnits="userSpaceOnUse">
+              <circle cx="4" cy="4" r="1.7" fill="#141414" opacity="0.14"/>
+            </pattern>
+          </defs>
+          <rect width="${W}" height="${H}" fill="url(#${id}_sky)"/>
+          <rect width="${W}" height="${H}" fill="url(#${id}_ht)"/>
+        `;
+        // Dissolving pixel dust drifting right
+        let dust = '';
+        for (let i = 0; i < 36; i++) {
+          const dx = W * 0.42 + rand() * (W * 0.55);
+          const dy = 28 + rand() * (H - 64);
+          const sz = 5 + rand() * 12;
+          const fill = i % 3 === 0 ? '#141414' : i % 2 === 0 ? '#FFF' : '#FFD43B';
+          dust += `<rect x="${dx.toFixed(1)}" y="${dy.toFixed(1)}" width="${sz.toFixed(1)}" height="${sz.toFixed(1)}" fill="${fill}" opacity="${(0.35 + rand() * 0.6).toFixed(2)}" transform="rotate(${Math.floor(rand() * 45)} ${dx.toFixed(1)} ${dy.toFixed(1)})"/>`;
+        }
+        midground = `
+          ${dust}
+          <g transform="translate(18, 18)">
+            <rect x="0" y="0" width="128" height="30" rx="5" fill="#141414"/>
+            <text x="64" y="20" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#FF8787">-${(panel.deleted || 0).toLocaleString()} LINES</text>
+          </g>
+        `;
+        const ghostHero = { ...hero1, isDeleted: true };
+        actors = drawCharacterFigure(ghostHero, { x: isWide ? 140 : 62, y: 78, scale: 1.05, emotion: 'ghost' });
+        overlay = drawStarburst(W - 86, 72, 48, 29, 9, panel.sfx || 'SNAP!', '#FFD43B', '#141414', -12);
+        break;
+      }
+
+      case 'MIDNIGHT_OIL': {
+        bg = `
+          <defs>
+            <linearGradient id="${id}_night" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0B132B"/>
+              <stop offset="65%" stop-color="#1C2541"/>
+              <stop offset="100%" stop-color="#3A506B"/>
+            </linearGradient>
+          </defs>
+          <rect width="${W}" height="${H}" fill="url(#${id}_night)"/>
+        `;
+        // Stars + Moon + Monitor glow
+        let stars = '';
+        for (let i = 0; i < 28; i++) {
+          const sx = rand() * W;
+          const sy = rand() * (H * 0.55);
+          const sr = 1 + rand() * 2;
+          stars += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${sr.toFixed(1)}" fill="#FFF9DB" opacity="${(0.4 + rand() * 0.6).toFixed(2)}"/>`;
+        }
+        midground = `
+          ${stars}
+          <path d="M${W - 72} 28 A26 26 0 1 0 ${W - 44} 68 A20 20 0 1 1 ${W - 72} 28 Z" fill="#FFE066" stroke="#141414" stroke-width="2.5"/>
+          ${drawCodeSkyline(W, H, seed, panel.added, panel.deleted, '#0B132B', 0.65)}
+          <!-- Glowing monitor beam -->
+          <polygon points="${W * 0.14},${H} ${W * 0.32},112 ${W * 0.64},112 ${W * 0.8},${H}" fill="#63E6BE" opacity="0.16"/>
+          <rect x="${W - 148}" y="${H - 50}" width="130" height="32" rx="6" fill="#141414" stroke="#63E6BE" stroke-width="2.5"/>
+          <text x="${W - 83}" y="${H - 29}" text-anchor="middle" font-family="monospace" font-size="15" font-weight="bold" fill="#63E6BE">${esc(panel.sfx || '02:00 AM')}</text>
+        `;
+        const nightHero = { ...hero1, lateNightCommits: Math.max(3, hero1.lateNightCommits || 3) };
+        actors = drawCharacterFigure(nightHero, { x: isWide ? 140 : 54, y: 82, scale: 1.02 });
+        overlay = `
+          <text x="48" y="64" font-family="'Arial Black', sans-serif" font-size="22" fill="#A5D8FF" opacity="0.7" transform="rotate(-14 48 64)">Zzz...</text>
+        `;
+        break;
+      }
+
+      case 'REVERT_TWIST': {
+        bg = `
+          <defs>
+            <pattern id="${id}_ht" width="8" height="8" patternUnits="userSpaceOnUse">
+              <circle cx="4" cy="4" r="1.6" fill="#141414" opacity="0.15"/>
+            </pattern>
+          </defs>
+          <rect width="${W}" height="${H}" fill="#FFF4E6"/>
+          <polygon points="0,${H * 0.25} ${W},0 ${W},${H * 0.72} 0,${H}" fill="#FFD8A8"/>
+          <rect width="${W}" height="${H}" fill="url(#${id}_ht)"/>
+        `;
+        // Giant Rewind comic arrows
+        midground = `
+          <g transform="translate(${W * 0.56}, 76)" opacity="0.92">
+            <polygon points="0,46 58,8 58,84" fill="#FF6B6B" stroke="#141414" stroke-width="4" stroke-linejoin="round"/>
+            <polygon points="56,46 114,8 114,84" fill="#FF6B6B" stroke="#141414" stroke-width="4" stroke-linejoin="round"/>
+          </g>
+          <path d="M36 42 A110 110 0 0 1 ${W - 40} 48" fill="none" stroke="#141414" stroke-width="3" stroke-dasharray="10 8"/>
+        `;
+        actors = drawCharacterFigure(hero1, { x: isWide ? 110 : 38, y: 84, scale: 1.02, emotion: 'shocked' });
+        overlay = drawStarburst(W - 92, 54, 48, 30, 10, panel.sfx || 'REWIND!', '#FFD43B', '#141414', 8);
+        break;
+      }
+
+      case 'MILESTONE_RELEASE': {
+        bg = `
+          <defs>
+            <linearGradient id="${id}_gold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#12B886"/>
+              <stop offset="50%" stop-color="#38D9A9"/>
+              <stop offset="100%" stop-color="#FFE066"/>
+            </linearGradient>
+            <pattern id="${id}_ht" width="9" height="9" patternUnits="userSpaceOnUse">
+              <circle cx="4" cy="4" r="1.5" fill="#141414" opacity="0.12"/>
+            </pattern>
+          </defs>
+          <rect width="${W}" height="${H}" fill="url(#${id}_gold)"/>
+          <rect width="${W}" height="${H}" fill="url(#${id}_ht)"/>
+          ${drawSpeedLines(W, H, W * 0.5, H * 0.45, 24, '#FFF', 0.25)}
+        `;
+        // Confetti
+        let confetti = '';
+        const cColors = ['#FF4D4F', '#FFD43B', '#228BE6', '#FFF', '#7950F2'];
+        for (let i = 0; i < 32; i++) {
+          const cx = rand() * W;
+          const cy = rand() * (H * 0.72);
+          confetti += `<rect x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" width="10" height="5" fill="${cColors[i % cColors.length]}" stroke="#141414" stroke-width="1" transform="rotate(${Math.floor(rand() * 180)} ${cx.toFixed(1)} ${cy.toFixed(1)})"/>`;
+        }
+        midground = `
+          ${confetti}
+          <rect x="0" y="${H - 34}" width="${W}" height="34" fill="#141414"/>
+          <g transform="translate(${W * 0.5 - 110}, 18)">
+            <rect x="4" y="4" width="220" height="34" rx="6" fill="#141414"/>
+            <rect x="0" y="0" width="220" height="34" rx="6" fill="#FFD43B" stroke="#141414" stroke-width="3"/>
+            <text x="110" y="23" text-anchor="middle" font-family="'Arial Black', sans-serif" font-size="14" fill="#141414">★ ${esc(panel.badge || 'RELEASE')} ★</text>
+          </g>
+        `;
+        actors = `
+          ${drawCharacterFigure(hero1, { x: W * 0.5 - 74, y: 78, scale: 1.05, emotion: 'proud' })}
+          ${hero2 ? drawCharacterFigure(hero2, { x: W * 0.5 + 78, y: 96, scale: 0.88, flip: true }) : ''}
+        `;
+        overlay = drawStarburst(88, 66, 48, 30, 10, panel.sfx || 'SHIP IT!', '#FF4D4F', '#FFF', -10);
+        break;
+      }
+
+      default: {
+        // CHAPTER_CLIMAX / general kinetic beat
+        bg = `
+          <defs>
+            <linearGradient id="${id}_bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#E7F5FF"/>
+              <stop offset="100%" stop-color="#A5D8FF"/>
+            </linearGradient>
+            <pattern id="${id}_ht" width="8" height="8" patternUnits="userSpaceOnUse">
+              <circle cx="4" cy="4" r="1.5" fill="#1971C2" opacity="0.16"/>
+            </pattern>
+          </defs>
+          <rect width="${W}" height="${H}" fill="url(#${id}_bg)"/>
+          <rect width="${W}" height="${H}" fill="url(#${id}_ht)"/>
+          ${drawSpeedLines(W, H, W * 0.35, H * 0.55, 22, '#1971C2', 0.16)}
+        `;
+        midground = drawCodeSkyline(W, H, seed, panel.added, panel.deleted, '#1864AB', 0.22);
+        actors = `
+          ${drawCharacterFigure(hero1, { x: isWide ? 140 : 64, y: 80, scale: 1.04 })}
+          ${hero2 ? drawCharacterFigure(hero2, { x: W - 175, y: 98, scale: 0.85, flip: true }) : ''}
+        `;
+        overlay = drawStarburst(W - 84, 62, 46, 28, 9, panel.sfx || 'WHOOSH!', '#FFD43B', '#141414', 8);
+        break;
+      }
+    }
+
+    // Floating File Nameplate Ribbon on bottom-left
+    const speakerLabel = hero1.basename || 'repo';
+    const nameplate = `
+      <g transform="translate(14, ${H - 38})">
+        <rect x="3" y="3" width="${Math.min(220, Math.max(115, speakerLabel.length * 9 + 26))}" height="26" rx="4" fill="#141414"/>
+        <rect x="0" y="0" width="${Math.min(220, Math.max(115, speakerLabel.length * 9 + 26))}" height="26" rx="4" fill="#FFF9DB" stroke="#141414" stroke-width="2.4"/>
+        <text x="12" y="17" font-family="monospace" font-size="12" font-weight="bold" fill="#141414">${esc(speakerLabel.slice(0, 22))}</text>
+      </g>
+    `;
+
+    return `
+      <svg viewBox="0 0 ${W} ${H}" class="panel-scene-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+        ${bg}
+        ${midground}
+        ${actors}
+        ${overlay}
+        ${nameplate}
+      </svg>
+    `;
+  }
+
+  // Inseparable Duo Comic Card Art
+  function renderDuoArt(duo, charA, charB) {
+    const id = uid('duo');
+    const a = charA || fallbackCharacter(duo.fileA);
+    const b = charB || fallbackCharacter(duo.fileB);
+    return `
+      <svg viewBox="0 0 360 155" class="duo-svg" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="${id}_dots" width="8" height="8" patternUnits="userSpaceOnUse">
+            <circle cx="4" cy="4" r="1.4" fill="#141414" opacity="0.14"/>
+          </pattern>
+        </defs>
+        <rect width="360" height="155" fill="#FFF3BF"/>
+        <polygon points="0,0 185,0 165,155 0,155" fill="#D0EBFF"/>
+        <polygon points="185,0 360,0 360,155 165,155" fill="#FCC2D7"/>
+        <rect width="360" height="155" fill="url(#${id}_dots)"/>
+        <!-- Electric Bond Lightning between characters -->
+        <polyline points="118,86 154,68 172,92 204,70 242,88" fill="none" stroke="#141414" stroke-width="7" stroke-linejoin="round"/>
+        <polyline points="118,86 154,68 172,92 204,70 242,88" fill="none" stroke="#FFD43B" stroke-width="3.5" stroke-linejoin="round"/>
+        ${drawCharacterFigure(a, { x: 16, y: 12, scale: 0.88 })}
+        ${drawCharacterFigure(b, { x: 222, y: 12, scale: 0.88, flip: true })}
+        <!-- Center Bond Badge -->
+        <circle cx="180" cy="78" r="24" fill="#141414" transform="translate(3,3)"/>
+        <circle cx="180" cy="78" r="24" fill="#FFD43B" stroke="#141414" stroke-width="3"/>
+        <text x="180" y="83" text-anchor="middle" font-family="'Arial Black', sans-serif" font-size="14" fill="#141414">${duo.bondStrength}%</text>
+      </svg>
+    `;
+  }
+
+  // Team Cover Banner Illustration (Top 3 protagonists assembled!)
+  function renderCoverTeamArt(characters) {
+    const id = uid('cov');
+    const c0 = characters[0] || fallbackCharacter('core.ts');
+    const c1 = characters[1] || fallbackCharacter('app.tsx');
+    const c2 = characters[2] || fallbackCharacter('styles.css');
+    return `
+      <svg viewBox="0 0 380 190" class="cover-team-svg" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="${id}_g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#FFD43B"/>
+            <stop offset="55%" stop-color="#FF922B"/>
+            <stop offset="100%" stop-color="#FF4D4F"/>
+          </linearGradient>
+          <pattern id="${id}_ht" width="8" height="8" patternUnits="userSpaceOnUse">
+            <circle cx="4" cy="4" r="1.6" fill="#141414" opacity="0.15"/>
+          </pattern>
+        </defs>
+        <rect width="380" height="190" fill="url(#${id}_g)"/>
+        <rect width="380" height="190" fill="url(#${id}_ht)"/>
+        ${drawSpeedLines(380, 190, 190, 110, 26, '#FFF', 0.25)}
+        ${drawCharacterFigure(c1, { x: 18, y: 42, scale: 0.9 })}
+        ${drawCharacterFigure(c2, { x: 236, y: 42, scale: 0.9, flip: true })}
+        ${drawCharacterFigure(c0, { x: 118, y: 20, scale: 1.06, emotion: 'proud' })}
+        <rect x="0" y="168" width="380" height="22" fill="#141414"/>
+        <text x="190" y="183" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#FFD43B">STARRING: ${esc(c0.basename)} • ${esc(c1.basename)} • ${esc(c2.basename)}</text>
+      </svg>
+    `;
+  }
+
+  global.ComicEngine = {
+    renderCharacterAvatar,
+    renderComicPanelArt,
+    renderDuoArt,
+    renderCoverTeamArt,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+  <script>
+// RepoSaga Frontend Controller (works in both Live Server & Standalone HTML Export mode)
+
+(function () {
+  let currentStory = null;
+  let playTimer = null;
+  let playIndex = -1;
+  let flatPanels = [];
+
+  const $ = (sel) => document.querySelector(sel);
+  const $ = (sel) => Array.from(document.querySelectorAll(sel));
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showStatus(msg, isInfo = false) {
+    const el = $('#statusBanner');
+    if (!el) return;
+    if (!msg) {
+      el.className = 'status-banner';
+      el.textContent = '';
+      return;
+    }
+    el.className = `status-banner visible ${isInfo ? 'info' : ''}`;
+    el.textContent = msg;
+  }
+
+  function renderStory(story) {
+    stopPlayback();
+    currentStory = story;
+    flatPanels = [];
+
+    const charMap = new Map();
+    (story.characters || []).forEach((c) => charMap.set(c.path, c));
+
+    // 1. Cover Header
+    $('#coverIssue').textContent = `ISSUE #${story.meta.issueNumber || 1} • ${story.meta.dateStart} → ${story.meta.dateEnd}`;
+    $('#coverGenre').textContent = story.meta.genre || 'CODE CHRONICLE';
+    $('#coverTitle').textContent = story.meta.repoName || 'Untitled Repo';
+    $('#coverTagline').textContent = story.meta.tagline || '';
+
+    $('#statCommits').textContent = (story.meta.totalCommits || 0).toLocaleString();
+    $('#statAuthors').textContent = (story.meta.totalAuthors || 0).toLocaleString();
+    $('#statAdded').textContent = `+${(story.meta.totalAdded || 0).toLocaleString()}`;
+    $('#statDeleted').textContent = `-${(story.meta.totalDeleted || 0).toLocaleString()}`;
+
+    $('#coverArtFrame').innerHTML = window.ComicEngine.renderCoverTeamArt(story.characters || []);
+
+    const pathInput = $('#repoPathInput');
+    if (pathInput && !story.meta.isDemo) {
+      pathInput.value = story.meta.repoPath || '';
+    }
+
+    // 2. Interactive Drama Timeline
+    renderTimeline(story);
+
+    // 3. Comic Chapters & Panels
+    const chaptersEl = $('#chaptersContainer');
+    chaptersEl.innerHTML = (story.chapters || [])
+      .map((ch) => {
+        const panelsHtml = (ch.panels || [])
+          .map((p) => {
+            flatPanels.push(p);
+            const svg = window.ComicEngine.renderComicPanelArt(p, charMap);
+            return `
+              <article class="comic-panel ${p.layout === 'wide' ? 'wide' : ''}" id="${esc(p.id)}" data-panel-id="${esc(p.id)}">
+                <div class="panel-caption-strip">
+                  <span class="panel-badge">${esc(p.badge)}</span>
+                  <h3 class="panel-headline">${esc(p.headline)}</h3>
+                </div>
+                <div class="panel-art-wrap">${svg}</div>
+                <div class="speech-bubble">"${esc(p.speechBubble)}"</div>
+                <div class="panel-footer">
+                  <p class="panel-narration">${esc(p.caption)}</p>
+                  <div class="panel-meta">
+                    <span>#${esc(p.commitHash)} • ${esc(p.author)} • ${esc(p.date)}</span>
+                    <span class="diff-pills">
+                      <span class="diff-add">+${(p.added || 0).toLocaleString()}</span>
+                      <span class="diff-del">-${(p.deleted || 0).toLocaleString()}</span>
+                    </span>
+                  </div>
+                </div>
+              </article>
+            `;
+          })
+          .join('');
+
+        return `
+          <section class="chapter-block" id="${esc(ch.id)}">
+            <header class="chapter-banner">
+              <div>
+                <h2>${esc(ch.title)}</h2>
+                <p class="chapter-subtitle">${esc(ch.subtitle)}</p>
+              </div>
+              <div class="chapter-dates">${esc(ch.dateStart)} → ${esc(ch.dateEnd)} • ${ch.commitCount} commits</div>
+            </header>
+            <div class="comic-grid">${panelsHtml}</div>
+          </section>
+        `;
+      })
+      .join('');
+
+    // Attach panel inspector click listeners
+    $('.comic-panel').forEach((node) => {
+      node.addEventListener('click', () => {
+        const pid = node.getAttribute('data-panel-id');
+        const panel = flatPanels.find((p) => p.id === pid);
+        if (panel) openInspector(panel, charMap);
+      });
+    });
+
+    // 4. Cast of Characters & Inseparable Duos
+    const charsEl = $('#charactersGrid');
+    charsEl.innerHTML = (story.characters || [])
+      .map((c) => {
+        const maxAct = Math.max(1, ...(c.chapterActivity || [1]));
+        const spark = (c.chapterActivity || [1])
+          .map((v, idx) => {
+            const pct = Math.max(15, Math.round((v / maxAct) * 100));
+            return `<div class="spark-col" style="height:${pct}%" title="Act ${idx + 1}: ${v} commits"></div>`;
+          })
+          .join('');
+        const traits = (c.traits || [])
+          .map((t) => {
+            const cls = t === 'BATTLE-SCARRED' ? 'danger' : t === 'FALLEN HERO' ? 'ghost' : '';
+            return `<span class="trait-badge ${cls}">${esc(t)}</span>`;
+          })
+          .join('');
+
+        return `
+          <div class="char-card">
+            <div class="char-card-top">
+              ${window.ComicEngine.renderCharacterAvatar(c)}
+              <div class="char-id">
+                <div class="char-name">${esc(c.basename)}</div>
+                <div class="char-role">${esc(c.archetype)}</div>
+                <div class="char-path" title="${esc(c.path)}">${esc(c.path)}</div>
+              </div>
+            </div>
+            <div class="char-body">
+              <div class="traits-row">${traits}</div>
+              <p class="char-bio">${esc(c.bio)}</p>
+              <div class="sparkline">${spark}</div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const duosEl = $('#duosGrid');
+    if (story.duos && story.duos.length > 0) {
+      duosEl.innerHTML = story.duos
+        .map((d) => {
+          const svg = window.ComicEngine.renderDuoArt(d, charMap.get(d.fileA), charMap.get(d.fileB));
+          return `
+            <div class="duo-card">
+              ${svg}
+              <div class="duo-info">
+                <div class="duo-names">${esc(d.baseA)} ⚡ ${esc(d.baseB)}</div>
+                <div class="duo-sub"><strong>${esc(d.label)}</strong> — Changed together ${d.coChanges} times (${d.bondStrength}% bond)</div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    } else {
+      duosEl.innerHTML = `<p style="color:var(--muted)">Not enough co-change commits yet to form inseparable file duos.</p>`;
+    }
+
+    const authorsEl = $('#authorsStrip');
+    authorsEl.innerHTML = (story.authors || [])
+      .map(
+        (a) => `
+          <div class="author-pill">
+            <strong>${esc(a.name)}</strong> <span class="trait-badge">${esc(a.title)}</span><br/>
+            <span style="font-family:var(--font-mono);font-size:0.76rem;color:var(--muted)">
+              ${a.commits} commits • +${a.added.toLocaleString()} / -${a.deleted.toLocaleString()}
+            </span>
+          </div>
+        `
+      )
+      .join('');
+
+    // 5. Raw Timeline Log
+    const logBody = $('#rawLogBody');
+    logBody.innerHTML = (story.timeline || [])
+      .slice()
+      .reverse()
+      .map(
+        (t) => `
+          <tr>
+            <td style="font-family:var(--font-mono)">${esc(t.hash)}</td>
+            <td style="font-family:var(--font-mono);white-space:nowrap">${esc(t.date)}</td>
+            <td>${esc(t.author)}</td>
+            <td>${esc(t.subject)} ${t.panelId ? '<span class="trait-badge">COMIC BEAT</span>' : ''}</td>
+            <td style="font-family:var(--font-mono);white-space:nowrap">
+              <span class="diff-add">+${t.added}</span> / <span class="diff-del">-${t.deleted}</span>
+            </td>
+          </tr>
+        `
+      )
+      .join('');
+  }
+
+  function renderTimeline(story) {
+    const barsEl = $('#timelineBars');
+    const readout = $('#timelineReadout');
+    const items = story.timeline || [];
+    const maxChurn = Math.max(10, ...items.map((i) => i.churn || 1));
+
+    barsEl.innerHTML = items
+      .map((item, idx) => {
+        const hPct = Math.max(16, Math.round((Math.sqrt(item.churn || 1) / Math.sqrt(maxChurn)) * 100));
+        const classes = ['t-bar'];
+        if (item.isFix) classes.push('fix');
+        if (item.isLateNight) classes.push('night');
+        if (item.isRelease) classes.push('release');
+        if (item.panelId) classes.push('has-panel');
+        return `<div class="${classes.join(' ')}" style="height:${hPct}%" data-idx="${idx}" title="${esc(item.date)} — ${esc(item.subject)}"></div>`;
+      })
+      .join('');
+
+    const updateReadout = (item) => {
+      if (!item) return;
+      readout.innerHTML = `
+        <span><strong>#${esc(item.hash)}</strong> (${esc(item.date)}) — ${esc(item.subject)}</span>
+        <span>${esc(item.author)} • <strong class="diff-add">+${item.added}</strong> / <strong class="diff-del">-${item.deleted}</strong></span>
+      `;
+    };
+
+    if (items.length > 0) updateReadout(items[0]);
+
+    $('.t-bar').forEach((bar) => {
+      bar.addEventListener('mouseenter', () => {
+        const idx = Number(bar.getAttribute('data-idx'));
+        updateReadout(items[idx]);
+      });
+      bar.addEventListener('click', () => {
+        const idx = Number(bar.getAttribute('data-idx'));
+        const item = items[idx];
+        updateReadout(item);
+        $('.t-bar').forEach((b) => b.classList.remove('active'));
+        bar.classList.add('active');
+        if (item.panelId) {
+          switchTab('comic');
+          focusPanel(item.panelId);
+        }
+      });
+    });
+  }
+
+  function focusPanel(panelId) {
+    $('.comic-panel.spotlight').forEach((el) => el.classList.remove('spotlight'));
+    const target = document.getElementById(panelId);
+    if (!target) return;
+    target.classList.add('spotlight');
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function stopPlayback() {
+    if (playTimer) {
+      clearInterval(playTimer);
+      playTimer = null;
+    }
+    const btn = $('#playStoryBtn');
+    if (btn) btn.textContent = '▶ Auto-Play Saga';
+  }
+
+  function togglePlayback() {
+    if (playTimer) {
+      stopPlayback();
+      return;
+    }
+    if (!flatPanels.length) return;
+    switchTab('comic');
+    playIndex = 0;
+    $('#playStoryBtn').textContent = '⏹ Stop Playback';
+    focusPanel(flatPanels[0].id);
+
+    playTimer = setInterval(() => {
+      playIndex += 1;
+      if (playIndex >= flatPanels.length) {
+        stopPlayback();
+        return;
+      }
+      focusPanel(flatPanels[playIndex].id);
+    }, 2800);
+  }
+
+  function openInspector(panel, charMap) {
+    $('#modalTitle').textContent = `${panel.badge} — ${panel.headline}`;
+    const filesList = (panel.featuredFiles || [])
+      .map((fp) => `<li><code>${esc(fp)}</code></li>`)
+      .join('');
+
+    $('#modalBody').innerHTML = `
+      <div style="border:3px solid var(--ink);margin-bottom:14px;overflow:hidden;">
+        ${window.ComicEngine.renderComicPanelArt({ ...panel, layout: 'wide' }, charMap)}
+      </div>
+      <p style="font-size:1rem;font-weight:600;margin-top:0">${esc(panel.caption)}</p>
+      <div style="background:var(--surface);border:2px solid var(--ink);padding:10px 12px;font-family:var(--font-mono);font-size:0.84rem;margin-bottom:12px;">
+        <div><strong>Commit:</strong> ${esc(panel.commitHash)}</div>
+        <div><strong>Author:</strong> ${esc(panel.author)}</div>
+        <div><strong>Date:</strong> ${esc(panel.date)} (${String(panel.hour).padStart(2, '0')}:00)</div>
+        <div><strong>Message:</strong> ${esc(panel.rawMessage)}</div>
+        <div><strong>Diff:</strong> <span class="diff-add">+${panel.added}</span> / <span class="diff-del">-${panel.deleted}</span> across ${panel.filesChanged} file(s)</div>
+      </div>
+      ${filesList ? `<div><strong>Starring Files:</strong><ul style="margin:6px 0 0;padding-left:20px">${filesList}</ul></div>` : ''}
+    `;
+    $('#inspectorModal').classList.add('open');
+  }
+
+  function switchTab(tabName) {
+    $('.tab-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === tabName));
+    $('.view-section').forEach((s) => s.classList.toggle('active', s.getAttribute('data-view') === tabName));
+  }
+
+  async function loadDemo() {
+    showStatus('Loading sample chronicle...', true);
+    try {
+      const res = await fetch('/api/demo');
+      const data = await res.json();
+      renderStory(data);
+      showStatus('');
+    } catch (err) {
+      showStatus(`Failed to load demo: ${err.message}`);
+    }
+  }
+
+  async function analyzeLocalRepo(repoPath) {
+    const trimmed = (repoPath || '').trim();
+    if (!trimmed) {
+      showStatus('Paste a local Git repository folder path first (e.g. C:\\projects\\my-app).');
+      return;
+    }
+    showStatus(`Reading Git history for ${trimmed}...`, true);
+    try {
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ repoPath: trimmed }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Analysis failed');
+      renderStory(data);
+      showStatus('');
+    } catch (err) {
+      showStatus(err.message);
+    }
+  }
+
+  async function exportStandaloneHtml() {
+    if (!currentStory) return;
+    showStatus('Packaging standalone HTML comic book...', true);
+    try {
+      const res = await fetch('/api/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ story: currentStory }),
+      });
+      if (!res.ok) throw new Error('Export failed');
+      const html = await res.text();
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const slug = (currentStory.meta?.repoName || 'reposaga').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase();
+      a.href = url;
+      a.download = `reposaga-${slug}.html`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showStatus(`Exported standalone comic: reposaga-${slug}.html (opens anywhere offline!)`, true);
+      setTimeout(() => showStatus(''), 4000);
+    } catch (err) {
+      showStatus(err.message);
+    }
+  }
+
+  function init() {
+    // Tabs
+    $('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+    });
+
+    // Theme Switcher
+    const themeSel = $('#themeSelect');
+    if (themeSel) {
+      themeSel.addEventListener('change', () => {
+        document.documentElement.setAttribute('data-theme', themeSel.value);
+      });
+    }
+
+    // Playback
+    $('#playStoryBtn')?.addEventListener('click', togglePlayback);
+
+    // Modal close
+    $('#modalCloseBtn')?.addEventListener('click', () => $('#inspectorModal').classList.remove('open'));
+    $('#inspectorModal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'inspectorModal') $('#inspectorModal').classList.remove('open');
+    });
+
+    // Standalone Exported HTML mode vs Live Server mode
+    if (window.__REPOSAGA_EMBEDDED_STORY__) {
+      $('#repoForm')?.remove();
+      $('#demoBtn')?.remove();
+      $('#exportBtn')?.remove();
+      renderStory(window.__REPOSAGA_EMBEDDED_STORY__);
+      return;
+    }
+
+    $('#repoForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      analyzeLocalRepo($('#repoPathInput').value);
+    });
+    $('#demoBtn')?.addEventListener('click', loadDemo);
+    $('#exportBtn')?.addEventListener('click', exportStandaloneHtml);
+
+    // Check if server passed an initial repo via /api/initial
+    fetch('/api/initial')
+      .then((r) => r.json())
+      .then((story) => renderStory(story))
+      .catch(() => loadDemo());
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+
+</script>
+</body>
+</html>

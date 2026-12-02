@@ -1,6 +1,8 @@
-// RepoSaga Frontend Controller (works in both Live Server & Standalone HTML Export mode)
+// RepoSaga v2 Frontend Controller (Printed Comic Pages + Free AI Comic Writer)
 
 (function () {
+  const AI_STORAGE_KEY = 'reposaga_ai_config_v1';
+
   let currentStory = null;
   let playTimer = null;
   let playIndex = -1;
@@ -17,7 +19,7 @@
       .replace(/"/g, '&quot;');
   }
 
-  function showStatus(msg, isInfo = false) {
+  function showStatus(msg, variant = '') {
     const el = $('#statusBanner');
     if (!el) return;
     if (!msg) {
@@ -25,7 +27,7 @@
       el.textContent = '';
       return;
     }
-    el.className = `status-banner visible ${isInfo ? 'info' : ''}`;
+    el.className = `status-banner visible ${variant}`;
     el.textContent = msg;
   }
 
@@ -37,10 +39,23 @@
     const charMap = new Map();
     (story.characters || []).forEach((c) => charMap.set(c.path, c));
 
-    // 1. Cover Header
-    $('#coverIssue').textContent = `ISSUE #${story.meta.issueNumber || 1} • ${story.meta.dateStart} → ${story.meta.dateEnd}`;
+    // AI Status Pill
+    const pill = $('#aiStatusPill');
+    if (pill) {
+      if (story.meta?.aiScripted) {
+        pill.textContent = `✨ AI SCRIPTED (${story.meta.aiProvider || 'AI'})`;
+        pill.className = 'ai-status-pill live';
+      } else {
+        pill.textContent = 'OFFLINE ENGINE';
+        pill.className = 'ai-status-pill';
+      }
+    }
+
+    // 1. Printed Comic Cover
+    $('#coverIssueNum').textContent = `#${story.meta.issueNumber || 1}`;
     $('#coverGenre').textContent = story.meta.genre || 'CODE CHRONICLE';
-    $('#coverTitle').textContent = story.meta.repoName || 'Untitled Repo';
+    $('#coverDates').textContent = `${story.meta.dateStart || ''} → ${story.meta.dateEnd || ''}`;
+    $('#coverTitle').textContent = story.meta.issueTitle || story.meta.repoName || 'Untitled Repo';
     $('#coverTagline').textContent = story.meta.tagline || '';
 
     $('#statCommits').textContent = (story.meta.totalCommits || 0).toLocaleString();
@@ -58,28 +73,24 @@
     // 2. Interactive Drama Timeline
     renderTimeline(story);
 
-    // 3. Comic Chapters & Panels
+    // 3. Printed Comic Book Pages (one printed page per Act/Chapter!)
     const chaptersEl = $('#chaptersContainer');
     chaptersEl.innerHTML = (story.chapters || [])
-      .map((ch) => {
+      .map((ch, idx) => {
+        const pageNum = String(idx + 1).padStart(2, '0');
         const panelsHtml = (ch.panels || [])
           .map((p) => {
             flatPanels.push(p);
             const svg = window.ComicEngine.renderComicPanelArt(p, charMap);
             return `
               <article class="comic-panel ${p.layout === 'wide' ? 'wide' : ''}" id="${esc(p.id)}" data-panel-id="${esc(p.id)}">
-                <div class="panel-caption-strip">
-                  <span class="panel-badge">${esc(p.badge)}</span>
-                  <h3 class="panel-headline">${esc(p.headline)}</h3>
-                </div>
                 <div class="panel-art-wrap">${svg}</div>
-                <div class="speech-bubble">"${esc(p.speechBubble)}"</div>
-                <div class="panel-footer">
+                <div class="panel-strip">
                   <p class="panel-narration">${esc(p.caption)}</p>
                   <div class="panel-meta">
                     <span>#${esc(p.commitHash)} • ${esc(p.author)} • ${esc(p.date)}</span>
-                    <span class="diff-pills">
-                      <span class="diff-add">+${(p.added || 0).toLocaleString()}</span>
+                    <span>
+                      <span class="diff-add">+${(p.added || 0).toLocaleString()}</span> /
                       <span class="diff-del">-${(p.deleted || 0).toLocaleString()}</span>
                     </span>
                   </div>
@@ -90,21 +101,25 @@
           .join('');
 
         return `
-          <section class="chapter-block" id="${esc(ch.id)}">
-            <header class="chapter-banner">
+          <section class="comic-page" id="${esc(ch.id)}">
+            <header class="page-header">
               <div>
                 <h2>${esc(ch.title)}</h2>
-                <p class="chapter-subtitle">${esc(ch.subtitle)}</p>
+                <p class="page-subtitle">${esc(ch.subtitle)}</p>
               </div>
-              <div class="chapter-dates">${esc(ch.dateStart)} → ${esc(ch.dateEnd)} • ${ch.commitCount} commits</div>
+              <span class="page-folio">PAGE ${pageNum} • ${ch.commitCount} COMMITS</span>
             </header>
             <div class="comic-grid">${panelsHtml}</div>
+            <footer class="page-footer-bar">
+              <span>${esc(story.meta.repoName)} — ${esc(ch.dateStart)} to ${esc(ch.dateEnd)}</span>
+              <span>+${(ch.added || 0).toLocaleString()} / -${(ch.deleted || 0).toLocaleString()} LINES</span>
+            </footer>
           </section>
         `;
       })
       .join('');
 
-    // Attach panel inspector click listeners
+    // Panel Inspector click handlers
     $$('.comic-panel').forEach((node) => {
       node.addEventListener('click', () => {
         const pid = node.getAttribute('data-panel-id');
@@ -113,7 +128,7 @@
       });
     });
 
-    // 4. Cast of Characters & Inseparable Duos
+    // 4. Cast of Characters & Duos
     const charsEl = $('#charactersGrid');
     charsEl.innerHTML = (story.characters || [])
       .map((c) => {
@@ -228,20 +243,16 @@
       if (!item) return;
       readout.innerHTML = `
         <span><strong>#${esc(item.hash)}</strong> (${esc(item.date)}) — ${esc(item.subject)}</span>
-        <span>${esc(item.author)} • <strong class="diff-add">+${item.added}</strong> / <strong class="diff-del">-${item.deleted}</strong></span>
+        <span>${esc(item.author)} • <span class="diff-add">+${item.added}</span> / <span class="diff-del">-${item.deleted}</span></span>
       `;
     };
 
     if (items.length > 0) updateReadout(items[0]);
 
     $$('.t-bar').forEach((bar) => {
-      bar.addEventListener('mouseenter', () => {
-        const idx = Number(bar.getAttribute('data-idx'));
-        updateReadout(items[idx]);
-      });
+      bar.addEventListener('mouseenter', () => updateReadout(items[Number(bar.getAttribute('data-idx'))]));
       bar.addEventListener('click', () => {
-        const idx = Number(bar.getAttribute('data-idx'));
-        const item = items[idx];
+        const item = items[Number(bar.getAttribute('data-idx'))];
         updateReadout(item);
         $$('.t-bar').forEach((b) => b.classList.remove('active'));
         bar.classList.add('active');
@@ -288,25 +299,22 @@
         return;
       }
       focusPanel(flatPanels[playIndex].id);
-    }, 2800);
+    }, 3000);
   }
 
   function openInspector(panel, charMap) {
     $('#modalTitle').textContent = `${panel.badge} — ${panel.headline}`;
-    const filesList = (panel.featuredFiles || [])
-      .map((fp) => `<li><code>${esc(fp)}</code></li>`)
-      .join('');
-
+    const filesList = (panel.featuredFiles || []).map((fp) => `<li><code>${esc(fp)}</code></li>`).join('');
     $('#modalBody').innerHTML = `
-      <div style="border:3px solid var(--ink);margin-bottom:14px;overflow:hidden;">
+      <div style="border:3.5px solid var(--ink);margin-bottom:14px;overflow:hidden;">
         ${window.ComicEngine.renderComicPanelArt({ ...panel, layout: 'wide' }, charMap)}
       </div>
-      <p style="font-size:1rem;font-weight:600;margin-top:0">${esc(panel.caption)}</p>
-      <div style="background:var(--surface);border:2px solid var(--ink);padding:10px 12px;font-family:var(--font-mono);font-size:0.84rem;margin-bottom:12px;">
+      <p style="font-size:1rem;font-weight:700;margin-top:0">${esc(panel.caption)}</p>
+      <div style="background:var(--surface);border:2.5px solid var(--ink);padding:10px 12px;font-family:var(--font-mono);font-size:0.83rem;margin-bottom:12px;">
         <div><strong>Commit:</strong> ${esc(panel.commitHash)}</div>
         <div><strong>Author:</strong> ${esc(panel.author)}</div>
         <div><strong>Date:</strong> ${esc(panel.date)} (${String(panel.hour).padStart(2, '0')}:00)</div>
-        <div><strong>Message:</strong> ${esc(panel.rawMessage)}</div>
+        <div><strong>Raw Commit:</strong> ${esc(panel.rawMessage)}</div>
         <div><strong>Diff:</strong> <span class="diff-add">+${panel.added}</span> / <span class="diff-del">-${panel.deleted}</span> across ${panel.filesChanged} file(s)</div>
       </div>
       ${filesList ? `<div><strong>Starring Files:</strong><ul style="margin:6px 0 0;padding-left:20px">${filesList}</ul></div>` : ''}
@@ -319,12 +327,149 @@
     $$('.view-section').forEach((s) => s.classList.toggle('active', s.getAttribute('data-view') === tabName));
   }
 
+  // ======================================================
+  // FREE AI COMIC WRITER DRAWER LOGIC
+  // ======================================================
+  const PROVIDER_UI = {
+    openrouter: {
+      defaultModel: 'openrouter/free',
+      showAccount: false,
+      showBaseUrl: false,
+      showKey: true,
+      keyHint: 'Get a free key at openrouter.ai/keys (50 free req/day, no credit card needed).',
+      modelHint: 'Try: openrouter/free, meta-llama/llama-3.3-70b-instruct:free, qwen/qwen3-coder:free',
+    },
+    cloudflare: {
+      defaultModel: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+      showAccount: true,
+      showBaseUrl: false,
+      showKey: true,
+      keyHint: 'Create a Cloudflare Workers AI API token (10,000 free Neurons/day).',
+      modelHint: 'Try: @cf/meta/llama-3.3-70b-instruct-fp8-fast or @cf/qwen/qwen2.5-coder-32b-instruct',
+    },
+    ollama: {
+      defaultModel: 'llama3.2',
+      defaultBaseUrl: 'http://127.0.0.1:11434/v1',
+      showAccount: false,
+      showBaseUrl: true,
+      showKey: false,
+      keyHint: 'No API key required — runs 100% locally on your machine!',
+      modelHint: 'Use any installed local Ollama model (e.g. llama3.2, qwen2.5-coder:7b, mistral).',
+    },
+    custom: {
+      defaultModel: 'local-model',
+      defaultBaseUrl: 'http://127.0.0.1:1234/v1',
+      showAccount: false,
+      showBaseUrl: true,
+      showKey: true,
+      keyHint: 'Optional Bearer API key (leave blank for local LM Studio / vLLM).',
+      modelHint: 'Enter the model name served by your OpenAI-compatible endpoint.',
+    },
+  };
+
+  function loadSavedAiConfig() {
+    try {
+      return JSON.parse(localStorage.getItem(AI_STORAGE_KEY) || '{}');
+    } catch {
+      return {};
+    }
+  }
+
+  function readAiFormConfig() {
+    return {
+      provider: $('#aiProviderSelect').value,
+      accountId: $('#aiAccountIdInput').value.trim(),
+      baseUrl: $('#aiBaseUrlInput').value.trim(),
+      apiKey: $('#aiKeyInput').value.trim(),
+      model: $('#aiModelInput').value.trim(),
+      tone: $('#aiToneSelect').value,
+    };
+  }
+
+  function saveAiConfig(cfg) {
+    try {
+      localStorage.setItem(AI_STORAGE_KEY, JSON.stringify(cfg));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function syncAiProviderFields(resetDefaults = false) {
+    const prov = $('#aiProviderSelect').value;
+    const meta = PROVIDER_UI[prov] || PROVIDER_UI.openrouter;
+    $('#aiAccountIdGroup').style.display = meta.showAccount ? 'block' : 'none';
+    $('#aiBaseUrlGroup').style.display = meta.showBaseUrl ? 'block' : 'none';
+    $('#aiKeyGroup').style.display = meta.showKey ? 'block' : 'none';
+    $('#aiKeyHint').textContent = meta.keyHint;
+    $('#aiModelHint').textContent = meta.modelHint;
+    if (resetDefaults) {
+      $('#aiModelInput').value = meta.defaultModel || '';
+      if (meta.defaultBaseUrl) $('#aiBaseUrlInput').value = meta.defaultBaseUrl;
+    }
+  }
+
+  function setAiFeedback(msg, isErr = false) {
+    const el = $('#aiFeedback');
+    if (!msg) {
+      el.className = 'ai-feedback';
+      el.textContent = '';
+      return;
+    }
+    el.className = `ai-feedback visible ${isErr ? 'err' : 'ok'}`;
+    el.textContent = msg;
+  }
+
+  async function handleAiTest() {
+    const cfg = readAiFormConfig();
+    saveAiConfig(cfg);
+    setAiFeedback('Testing connection to AI writer...');
+    $('#aiTestBtn').disabled = true;
+    try {
+      const res = await fetch('/api/ai/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cfg),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Connection failed');
+      setAiFeedback(`✓ Connected (${data.modelUsed})! Narrator says: "${data.reply}"`, false);
+    } catch (err) {
+      setAiFeedback(`✗ ${err.message}`, true);
+    } finally {
+      $('#aiTestBtn').disabled = false;
+    }
+  }
+
+  async function handleAiRewrite() {
+    if (!currentStory) return;
+    const cfg = readAiFormConfig();
+    saveAiConfig(cfg);
+    setAiFeedback('✨ Scripting chapters, narrator boxes & character banter from your real commits...');
+    $('#aiRewriteBtn').disabled = true;
+    try {
+      const res = await fetch('/api/ai/rewrite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ story: currentStory, config: cfg }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'AI scripting failed');
+      renderStory(data);
+      $('#aiModal').classList.remove('open');
+      showStatus(`✨ Comic freshly scripted by ${data.meta.aiProvider} (${data.meta.aiModel})!`, 'success');
+      setTimeout(() => showStatus(''), 5500);
+    } catch (err) {
+      setAiFeedback(`✗ ${err.message}`, true);
+    } finally {
+      $('#aiRewriteBtn').disabled = false;
+    }
+  }
+
   async function loadDemo() {
-    showStatus('Loading sample chronicle...', true);
+    showStatus('Loading sample chronicle...', 'info');
     try {
       const res = await fetch('/api/demo');
-      const data = await res.json();
-      renderStory(data);
+      renderStory(await res.json());
       showStatus('');
     } catch (err) {
       showStatus(`Failed to load demo: ${err.message}`);
@@ -334,10 +479,10 @@
   async function analyzeLocalRepo(repoPath) {
     const trimmed = (repoPath || '').trim();
     if (!trimmed) {
-      showStatus('Paste a local Git repository folder path first (e.g. C:\\projects\\my-app).');
+      showStatus('Paste a local Git repository folder path first (e.g. D:\\project\\reposaga).');
       return;
     }
-    showStatus(`Reading Git history for ${trimmed}...`, true);
+    showStatus(`Reading Git history for ${trimmed}...`, 'info');
     try {
       const res = await fetch('/api/analyze', {
         method: 'POST',
@@ -355,7 +500,7 @@
 
   async function exportStandaloneHtml() {
     if (!currentStory) return;
-    showStatus('Packaging standalone HTML comic book...', true);
+    showStatus('Packaging standalone HTML comic book...', 'info');
     try {
       const res = await fetch('/api/export', {
         method: 'POST',
@@ -374,7 +519,7 @@
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      showStatus(`Exported standalone comic: reposaga-${slug}.html (opens anywhere offline!)`, true);
+      showStatus(`Exported standalone comic: reposaga-${slug}.html`, 'success');
       setTimeout(() => showStatus(''), 4000);
     } catch (err) {
       showStatus(err.message);
@@ -382,36 +527,50 @@
   }
 
   function init() {
-    // Tabs
-    $$('.tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+    $$('.tab-btn').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab'))));
+
+    $('#themeSelect')?.addEventListener('change', (e) => {
+      document.documentElement.setAttribute('data-theme', e.target.value);
     });
 
-    // Theme Switcher
-    const themeSel = $('#themeSelect');
-    if (themeSel) {
-      themeSel.addEventListener('change', () => {
-        document.documentElement.setAttribute('data-theme', themeSel.value);
-      });
-    }
-
-    // Playback
     $('#playStoryBtn')?.addEventListener('click', togglePlayback);
 
-    // Modal close
     $('#modalCloseBtn')?.addEventListener('click', () => $('#inspectorModal').classList.remove('open'));
     $('#inspectorModal')?.addEventListener('click', (e) => {
       if (e.target.id === 'inspectorModal') $('#inspectorModal').classList.remove('open');
     });
 
-    // Standalone Exported HTML mode vs Live Server mode
+    // Standalone HTML mode
     if (window.__REPOSAGA_EMBEDDED_STORY__) {
       $('#repoForm')?.remove();
       $('#demoBtn')?.remove();
       $('#exportBtn')?.remove();
+      $('#aiDrawerBtn')?.remove();
       renderStory(window.__REPOSAGA_EMBEDDED_STORY__);
       return;
     }
+
+    // Populate AI drawer from localStorage
+    const saved = loadSavedAiConfig();
+    if (saved.provider) $('#aiProviderSelect').value = saved.provider;
+    syncAiProviderFields(false);
+    $('#aiAccountIdInput').value = saved.accountId || '';
+    $('#aiBaseUrlInput').value = saved.baseUrl || PROVIDER_UI[$('#aiProviderSelect').value]?.defaultBaseUrl || '';
+    $('#aiKeyInput').value = saved.apiKey || '';
+    $('#aiModelInput').value = saved.model || PROVIDER_UI[$('#aiProviderSelect').value]?.defaultModel || 'openrouter/free';
+    if (saved.tone) $('#aiToneSelect').value = saved.tone;
+
+    $('#aiProviderSelect')?.addEventListener('change', () => syncAiProviderFields(true));
+    $('#aiDrawerBtn')?.addEventListener('click', () => {
+      setAiFeedback('');
+      $('#aiModal').classList.add('open');
+    });
+    $('#aiModalCloseBtn')?.addEventListener('click', () => $('#aiModal').classList.remove('open'));
+    $('#aiModal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'aiModal') $('#aiModal').classList.remove('open');
+    });
+    $('#aiTestBtn')?.addEventListener('click', handleAiTest);
+    $('#aiRewriteBtn')?.addEventListener('click', handleAiRewrite);
 
     $('#repoForm')?.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -420,7 +579,6 @@
     $('#demoBtn')?.addEventListener('click', loadDemo);
     $('#exportBtn')?.addEventListener('click', exportStandaloneHtml);
 
-    // Check if server passed an initial repo via /api/initial
     fetch('/api/initial')
       .then((r) => r.json())
       .then((story) => renderStory(story))

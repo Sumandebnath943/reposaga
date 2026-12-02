@@ -1,31 +1,31 @@
-/* RepoSaga — Indie Comic Zine Design System */
+/* RepoSaga v2 — Authentic Printed Graphic Novel / Indie Comic Book UI */
 
 :root {
-  --bg: #FAF6ED;
-  --paper: #FFFDF8;
-  --surface: #FFF9DB;
-  --ink: #141414;
-  --muted: #55524B;
-  --accent: #FF4D4F;
-  --accent-2: #FFD43B;
-  --accent-3: #1C7ED6;
-  --good: #2B8A3E;
-  --danger: #E03131;
-  --border: 3px solid var(--ink);
-  --shadow: 6px 6px 0 var(--ink);
+  --desk-bg: #E6DFD1;
+  --page-bg: #FFFDF7;
+  --surface: #FFF8DC;
+  --ink: #121216;
+  --muted: #524F48;
+  --accent: #E63946;
+  --accent-2: #FFD166;
+  --accent-3: #1D6FD8;
+  --good: #1B7F4B;
+  --danger: #D62828;
+  --border: 3.5px solid var(--ink);
+  --shadow: 7px 7px 0 var(--ink);
   --shadow-sm: 4px 4px 0 var(--ink);
-  --font-display: 'Impact', 'Haettenschweiler', 'Arial Narrow Bold', 'Arial Black', sans-serif;
-  --font-body: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Bangers', 'Impact', 'Arial Narrow Bold', 'Arial Black', sans-serif;
+  --font-comic: 'Comic Neue', 'Trebuchet MS', 'Segoe UI', sans-serif;
   --font-mono: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
 }
 
 [data-theme="noir"] {
-  --bg: #F1F3F5;
-  --paper: #FFFFFF;
-  --surface: #F8F9FA;
-  --ink: #0B0B0B;
+  --desk-bg: #D9DDE2;
+  --page-bg: #FFFFFF;
+  --surface: #F1F3F5;
+  --ink: #0B0B0D;
   --muted: #495057;
-  --accent: #E03131;
+  --accent: #D62828;
   --accent-2: #E9ECEF;
   --accent-3: #212529;
 }
@@ -38,16 +38,16 @@
 }
 
 [data-theme="cyber"] {
-  --bg: #0E101C;
-  --paper: #171A2B;
-  --surface: #22263D;
+  --desk-bg: #0A0C16;
+  --page-bg: #141829;
+  --surface: #1E233A;
   --ink: #F8F9FA;
   --muted: #A5ADCB;
   --accent: #FF3366;
-  --accent-2: #FFE066;
-  --accent-3: #3BC9DB;
-  --shadow: 6px 6px 0 #FF3366;
-  --shadow-sm: 4px 4px 0 #3BC9DB;
+  --accent-2: #FFD166;
+  --accent-3: #4CC9F0;
+  --shadow: 7px 7px 0 #FF3366;
+  --shadow-sm: 4px 4px 0 #4CC9F0;
 }
 
 * {
@@ -56,11 +56,11 @@
 
 body {
   margin: 0;
-  background-color: var(--bg);
-  background-image: radial-gradient(color-mix(in srgb, var(--ink) 11%, transparent) 1px, transparent 1px);
-  background-size: 16px 16px;
+  background-color: var(--desk-bg);
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 12%, transparent) 1.2px, transparent 1.2px);
+  background-size: 14px 14px;
   color: var(--ink);
-  font-family: var(--font-body);
+  font-family: var(--font-comic);
   line-height: 1.45;
   min-height: 100vh;
 }
@@ -68,20 +68,20 @@ body {
 .app-shell {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 20px 18px 80px;
+  padding: 18px 18px 84px;
 }
 
-/* Top Toolbar */
+/* Top Studio Toolbar */
 .top-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
   justify-content: space-between;
-  background: var(--paper);
+  background: var(--page-bg);
   border: var(--border);
   box-shadow: var(--shadow-sm);
-  padding: 12px 16px;
+  padding: 11px 15px;
   margin-bottom: 22px;
 }
 
@@ -95,41 +95,50 @@ body {
   background: var(--accent);
   color: #FFF;
   font-family: var(--font-display);
-  font-size: 1.4rem;
-  letter-spacing: 1px;
-  padding: 3px 10px;
-  border: 2.5px solid var(--ink);
-  transform: rotate(-2deg);
+  font-size: 1.65rem;
+  letter-spacing: 1.5px;
+  padding: 2px 11px;
+  border: 3px solid var(--ink);
+  transform: rotate(-2.5deg);
+  box-shadow: 3px 3px 0 var(--ink);
 }
 
-.brand-sub {
-  font-size: 0.85rem;
-  font-weight: 700;
+.ai-status-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
   text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--muted);
+}
+
+.ai-status-pill.live {
+  background: #63E6BE;
+  color: #121216;
 }
 
 .repo-form {
   display: flex;
-  flex: 1 1 360px;
+  flex: 1 1 320px;
   gap: 8px;
-  max-width: 560px;
+  max-width: 500px;
 }
 
 .repo-input {
   flex: 1;
   font-family: var(--font-mono);
-  font-size: 0.88rem;
-  padding: 9px 12px;
+  font-size: 0.85rem;
+  padding: 8px 11px;
   border: 2.5px solid var(--ink);
-  background: var(--bg);
+  background: var(--desk-bg);
   color: var(--ink);
   outline: none;
 }
 
 .repo-input:focus {
-  background: var(--paper);
+  background: var(--page-bg);
   box-shadow: 3px 3px 0 var(--accent-3);
 }
 
@@ -141,14 +150,13 @@ body {
 }
 
 .btn {
-  font-family: var(--font-body);
-  font-weight: 800;
-  font-size: 0.84rem;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  letter-spacing: 0.9px;
   text-transform: uppercase;
-  letter-spacing: 0.4px;
-  padding: 8px 13px;
+  padding: 7px 13px;
   border: 2.5px solid var(--ink);
-  background: var(--paper);
+  background: var(--page-bg);
   color: var(--ink);
   box-shadow: 3px 3px 0 var(--ink);
   cursor: pointer;
@@ -166,9 +174,14 @@ body {
   box-shadow: 1px 1px 0 var(--ink);
 }
 
+.btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .btn-primary {
   background: var(--accent-2);
-  color: #141414;
+  color: #121216;
 }
 
 .btn-accent {
@@ -176,120 +189,187 @@ body {
   color: #FFF;
 }
 
+.btn-ai {
+  background: #7209B7;
+  color: #FFF;
+}
+
 .btn-select {
+  font-family: var(--font-comic);
   font-weight: 700;
-  font-size: 0.82rem;
-  padding: 8px 10px;
+  font-size: 0.84rem;
+  padding: 7px 9px;
   border: 2.5px solid var(--ink);
-  background: var(--paper);
+  background: var(--page-bg);
   color: var(--ink);
   cursor: pointer;
 }
 
 .status-banner {
   display: none;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
   padding: 10px 14px;
   border: var(--border);
   background: #FFE3E3;
-  color: #141414;
+  color: #121216;
   font-weight: 700;
   box-shadow: var(--shadow-sm);
 }
 
-.status-banner.visible {
-  display: block;
-}
+.status-banner.visible { display: block; }
+.status-banner.info { background: #BDE0FE; }
+.status-banner.success { background: #B7F4E0; }
 
-.status-banner.info {
-  background: #D0EBFF;
-}
-
-/* Comic Cover Header */
+/* ======================================================
+   AUTHENTIC PRINTED COMIC BOOK COVER
+   ====================================================== */
 .comic-cover {
-  display: grid;
-  grid-template-columns: 1.45fr 1fr;
-  gap: 20px;
-  background: var(--paper);
-  border: var(--border);
-  box-shadow: var(--shadow);
-  padding: 22px;
-  margin-bottom: 22px;
+  background: var(--page-bg);
+  border: 4px solid var(--ink);
+  box-shadow: 10px 10px 0 var(--ink);
+  padding: 18px;
+  margin-bottom: 24px;
   position: relative;
-  overflow: hidden;
 }
 
-.cover-meta-row {
+.cover-masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 14px;
+  border-bottom: 4px solid var(--ink);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.corner-box {
+  width: 92px;
+  flex-shrink: 0;
+  border: 3px solid var(--ink);
+  background: var(--accent-2);
+  color: #121216;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: center;
+  padding: 6px 4px;
+}
+
+.corner-price {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.corner-issue {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 900;
+  border-top: 2px solid #121216;
+  padding-top: 4px;
+}
+
+.masthead-center {
+  flex: 1;
+  min-width: 0;
+}
+
+.cover-kicker {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  margin-bottom: 10px;
-}
-
-.issue-box {
-  background: var(--ink);
-  color: var(--paper);
-  font-family: var(--font-mono);
-  font-weight: 800;
-  font-size: 0.78rem;
-  padding: 4px 9px;
+  margin-bottom: 4px;
 }
 
 .genre-pill {
-  background: var(--accent-2);
-  color: #141414;
+  background: var(--accent);
+  color: #FFF;
   border: 2px solid var(--ink);
-  font-weight: 900;
-  font-size: 0.76rem;
-  letter-spacing: 0.8px;
-  padding: 3px 9px;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  letter-spacing: 1px;
+  padding: 1px 9px;
 }
 
-.price-box {
-  border: 2px solid var(--ink);
-  padding: 2px 8px;
-  font-size: 0.75rem;
-  font-weight: 900;
-  background: var(--surface);
-  color: var(--ink);
+.cover-dates {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
 }
 
 .cover-title {
-  margin: 0 0 6px;
+  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2.1rem, 4vw, 3.2rem);
-  line-height: 1.02;
-  letter-spacing: 1px;
+  font-size: clamp(2.2rem, 4.6vw, 3.6rem);
+  line-height: 0.96;
+  letter-spacing: 1.8px;
   text-transform: uppercase;
+  text-shadow: 3px 3px 0 var(--accent-2);
+}
+
+.cover-body {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 18px;
+  align-items: stretch;
+}
+
+.cover-splash-wrap {
+  border: 3.5px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  overflow: hidden;
+  background: #FFD166;
+}
+
+.cover-team-svg {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 420 / 240;
+  display: block;
+}
+
+.cover-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.cover-blurb-box {
+  background: var(--surface);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  padding: 12px 14px;
 }
 
 .cover-tagline {
-  margin: 0 0 16px;
-  font-size: 1.02rem;
-  color: var(--muted);
-  font-weight: 600;
-  max-width: 60ch;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .cover-stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(90px, 1fr));
+  grid-template-columns: repeat(2, 1fr);
   gap: 10px;
 }
 
 .stat-chip {
-  background: var(--surface);
+  background: var(--page-bg);
   border: 2.5px solid var(--ink);
-  padding: 9px 10px;
+  padding: 8px 10px;
   box-shadow: 3px 3px 0 var(--ink);
 }
 
 .stat-value {
   display: block;
   font-family: var(--font-display);
-  font-size: 1.4rem;
-  letter-spacing: 0.5px;
+  font-size: 1.55rem;
+  letter-spacing: 0.8px;
+  line-height: 1.05;
 }
 
 .stat-label {
@@ -299,29 +379,13 @@ body {
   color: var(--muted);
 }
 
-.cover-art-frame {
-  border: var(--border);
-  box-shadow: var(--shadow-sm);
-  overflow: hidden;
-  background: #FFD43B;
-  display: flex;
-  flex-direction: column;
-}
-
-.cover-team-svg {
-  width: 100%;
-  height: 100%;
-  min-height: 185px;
-  display: block;
-}
-
 /* Interactive Drama Timeline Bar */
 .timeline-deck {
-  background: var(--paper);
+  background: var(--page-bg);
   border: var(--border);
   box-shadow: var(--shadow-sm);
-  padding: 14px 16px;
-  margin-bottom: 22px;
+  padding: 12px 15px;
+  margin-bottom: 20px;
 }
 
 .timeline-header {
@@ -330,30 +394,24 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 10px;
+  margin-bottom: 9px;
 }
 
 .timeline-title {
   font-family: var(--font-display);
-  font-size: 1.1rem;
-  letter-spacing: 0.7px;
+  font-size: 1.2rem;
+  letter-spacing: 0.9px;
   text-transform: uppercase;
-}
-
-.timeline-controls {
-  display: flex;
-  gap: 8px;
-  align-items: center;
 }
 
 .timeline-bars {
   display: flex;
   align-items: flex-end;
   gap: 3px;
-  height: 58px;
+  height: 54px;
   padding: 6px 4px 2px;
-  border: 2px solid var(--ink);
-  background: var(--bg);
+  border: 2.5px solid var(--ink);
+  background: var(--desk-bg);
   overflow-x: auto;
 }
 
@@ -363,37 +421,19 @@ body {
   background: var(--accent-3);
   border: 1.5px solid var(--ink);
   cursor: pointer;
-  position: relative;
   transition: transform 0.12s ease, background 0.12s ease;
 }
 
-.t-bar.fix {
-  background: var(--accent);
-}
-
-.t-bar.night {
-  background: #7950F2;
-}
-
-.t-bar.release {
-  background: #12B886;
-}
-
-.t-bar.has-panel {
-  border-top: 4px solid var(--accent-2);
-}
-
-.t-bar:hover,
-.t-bar.active {
-  transform: scaleY(1.15);
-  background: var(--accent-2);
-  z-index: 2;
-}
+.t-bar.fix { background: var(--accent); }
+.t-bar.night { background: #7209B7; }
+.t-bar.release { background: #06A77D; }
+.t-bar.has-panel { border-top: 4px solid var(--accent-2); }
+.t-bar:hover, .t-bar.active { transform: scaleY(1.16); background: var(--accent-2); z-index: 2; }
 
 .timeline-readout {
-  margin-top: 8px;
+  margin-top: 7px;
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: var(--muted);
   display: flex;
   flex-wrap: wrap;
@@ -406,17 +446,17 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 20px;
+  margin-bottom: 22px;
 }
 
 .tab-btn {
   font-family: var(--font-display);
-  font-size: 1.08rem;
-  letter-spacing: 0.8px;
+  font-size: 1.2rem;
+  letter-spacing: 1px;
   text-transform: uppercase;
-  padding: 9px 18px;
+  padding: 8px 20px;
   border: var(--border);
-  background: var(--paper);
+  background: var(--page-bg);
   color: var(--ink);
   box-shadow: 4px 4px 0 var(--ink);
   cursor: pointer;
@@ -424,80 +464,81 @@ body {
 
 .tab-btn.active {
   background: var(--accent-2);
-  color: #141414;
+  color: #121216;
   transform: translate(-1px, -1px);
 }
 
-.view-section {
-  display: none;
-}
+.view-section { display: none; }
+.view-section.active { display: block; }
 
-.view-section.active {
-  display: block;
-}
-
-/* Chapter Banners */
-.chapter-block {
+/* ======================================================
+   TRUE PRINTED COMIC BOOK PAGE SPREADS
+   ====================================================== */
+.comic-page {
+  background: var(--page-bg);
+  border: 4px solid var(--ink);
+  box-shadow: 10px 10px 0 var(--ink);
+  padding: 18px 18px 16px;
   margin-bottom: 34px;
+  position: relative;
 }
 
-.chapter-banner {
+.page-header {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  background: var(--ink);
-  color: var(--paper);
-  padding: 13px 18px;
-  border: var(--border);
-  box-shadow: var(--shadow-sm);
+  align-items: baseline;
+  gap: 10px;
+  border-bottom: 3.5px solid var(--ink);
+  padding-bottom: 10px;
   margin-bottom: 16px;
 }
 
-.chapter-banner h2 {
+.page-header h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.55rem;
-  letter-spacing: 1px;
-  color: var(--accent-2);
+  font-size: 1.9rem;
+  letter-spacing: 1.2px;
+  color: var(--ink);
 }
 
-.chapter-subtitle {
+.page-subtitle {
   margin: 2px 0 0;
-  font-size: 0.9rem;
-  opacity: 0.9;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--muted);
 }
 
-.chapter-dates {
+.page-folio {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
-  background: rgba(255, 255, 255, 0.12);
-  padding: 5px 10px;
-  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: var(--ink);
+  color: var(--accent-2);
+  padding: 4px 10px;
 }
 
-/* Asymmetric Comic Grid */
+/* Tight Comic Gutters Grid */
 .comic-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
+  gap: 14px;
 }
 
 .comic-panel {
-  background: var(--paper);
-  border: var(--border);
-  box-shadow: var(--shadow);
+  background: #121216;
+  border: 3.5px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
   display: flex;
   flex-direction: column;
-  position: relative;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  overflow: hidden;
 }
 
 .comic-panel:hover {
   transform: translate(-2px, -2px);
-  box-shadow: 8px 8px 0 var(--ink);
+  box-shadow: 7px 7px 0 var(--ink);
 }
 
 .comic-panel.wide {
@@ -506,106 +547,36 @@ body {
 
 .comic-panel.spotlight {
   outline: 5px solid var(--accent);
-  outline-offset: 3px;
-  animation: popIn 0.28s ease;
-}
-
-@keyframes popIn {
-  0% { transform: scale(0.98); }
-  50% { transform: scale(1.01); }
-  100% { transform: scale(1); }
-}
-
-/* Tilted Narration Strip */
-.panel-caption-strip {
-  background: var(--accent-2);
-  color: #141414;
-  border-bottom: var(--border);
-  padding: 9px 14px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-
-.panel-badge {
-  background: #141414;
-  color: #FFD43B;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 800;
-  padding: 2px 7px;
-  flex-shrink: 0;
-}
-
-.panel-headline {
-  font-family: var(--font-display);
-  font-size: 1.15rem;
-  letter-spacing: 0.4px;
-  margin: 0;
-  flex: 1;
+  outline-offset: 4px;
 }
 
 .panel-art-wrap {
-  position: relative;
-  border-bottom: var(--border);
-  overflow: hidden;
-  background: #141414;
+  width: 100%;
+  background: #121216;
+  line-height: 0;
 }
 
 .panel-scene-svg {
   width: 100%;
-  aspect-ratio: 420 / 265;
+  aspect-ratio: 460 / 350;
   height: auto;
   display: block;
 }
 
 .comic-panel.wide .panel-scene-svg {
-  aspect-ratio: 640 / 265;
+  aspect-ratio: 760 / 350;
   height: auto;
 }
 
-/* Speech Bubble cleanly below panel art with tail pointing up */
-.speech-bubble {
-  position: relative;
-  margin: 14px 14px 0;
-  background: #FFFFFF;
-  color: #141414;
-  border: 2.5px solid #141414;
-  border-radius: 16px;
-  padding: 9px 14px;
-  font-family: var(--font-mono);
-  font-size: 0.84rem;
-  font-weight: 700;
-  box-shadow: 3px 3px 0 #141414;
-  z-index: 2;
-}
-
-.speech-bubble::before {
-  content: '';
-  position: absolute;
-  top: -11px;
-  left: 28px;
-  border-left: 9px solid transparent;
-  border-right: 9px solid transparent;
-  border-bottom: 11px solid #141414;
-}
-
-.speech-bubble::after {
-  content: '';
-  position: absolute;
-  top: -7px;
-  left: 30px;
-  border-left: 7px solid transparent;
-  border-right: 7px solid transparent;
-  border-bottom: 9px solid #FFFFFF;
-}
-
-.panel-footer {
-  padding: 12px 14px 14px;
+/* Sleek Printed Comic Bottom Caption Strip */
+.panel-strip {
+  background: var(--surface);
+  color: var(--ink);
+  border-top: 3px solid var(--ink);
+  padding: 9px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
   flex: 1;
   justify-content: space-between;
 }
@@ -613,8 +584,7 @@ body {
 .panel-narration {
   margin: 0;
   font-size: 0.92rem;
-  color: var(--ink);
-  font-weight: 500;
+  font-weight: 700;
 }
 
 .panel-meta {
@@ -622,44 +592,47 @@ body {
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  color: var(--muted);
-  border-top: 2px dashed color-mix(in srgb, var(--ink) 25%, transparent);
-  padding-top: 8px;
-}
-
-.diff-pills {
-  display: flex;
   gap: 6px;
-  font-weight: 800;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--muted);
 }
 
-.diff-add { color: var(--good); }
-.diff-del { color: var(--danger); }
+.diff-add { color: var(--good); font-weight: 800; }
+.diff-del { color: var(--danger); font-weight: 800; }
 
-/* Character Trading Cards */
+.page-footer-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 14px;
+  padding-top: 8px;
+  border-top: 2px dashed color-mix(in srgb, var(--ink) 28%, transparent);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+/* ======================================================
+   CAST OF CHARACTERS & DUOS
+   ====================================================== */
 .section-heading {
   font-family: var(--font-display);
-  font-size: 1.55rem;
-  letter-spacing: 0.8px;
+  font-size: 1.7rem;
+  letter-spacing: 1px;
   text-transform: uppercase;
   margin: 0 0 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 .characters-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
   margin-bottom: 32px;
 }
 
 .char-card {
-  background: var(--paper);
+  background: var(--page-bg);
   border: var(--border);
   box-shadow: var(--shadow-sm);
   display: flex;
@@ -669,13 +642,13 @@ body {
 
 .char-card-top {
   display: grid;
-  grid-template-columns: 96px 1fr;
+  grid-template-columns: 102px 1fr;
   border-bottom: var(--border);
 }
 
 .avatar-svg {
-  width: 96px;
-  height: 96px;
+  width: 102px;
+  height: 102px;
   display: block;
   border-right: var(--border);
 }
@@ -691,14 +664,14 @@ body {
 .char-name {
   font-family: var(--font-mono);
   font-weight: 800;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   word-break: break-all;
 }
 
 .char-role {
-  font-size: 0.76rem;
-  font-weight: 800;
-  text-transform: uppercase;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  letter-spacing: 0.6px;
   color: var(--accent-3);
   margin-top: 2px;
 }
@@ -710,7 +683,7 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  margin-top: 4px;
+  margin-top: 3px;
 }
 
 .char-body {
@@ -733,25 +706,25 @@ body {
   padding: 2px 6px;
   border: 1.8px solid var(--ink);
   background: var(--accent-2);
-  color: #141414;
+  color: #121216;
 }
 
-.trait-badge.danger { background: #FFC9C9; }
-.trait-badge.ghost { background: #D0EBFF; }
+.trait-badge.danger { background: #FFADAD; }
+.trait-badge.ghost { background: #BDE0FE; }
 
 .char-bio {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: 0.88rem;
   color: var(--muted);
+  font-weight: 600;
 }
 
 .sparkline {
   display: flex;
   align-items: flex-end;
   gap: 4px;
-  height: 24px;
+  height: 22px;
   margin-top: auto;
-  padding-top: 6px;
 }
 
 .spark-col {
@@ -761,16 +734,15 @@ body {
   min-height: 4px;
 }
 
-/* Duos Grid */
 .duos-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-  gap: 18px;
+  gap: 16px;
   margin-bottom: 32px;
 }
 
 .duo-card {
-  background: var(--paper);
+  background: var(--page-bg);
   border: var(--border);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
@@ -778,80 +750,55 @@ body {
 
 .duo-svg {
   width: 100%;
-  height: 150px;
+  aspect-ratio: 380 / 175;
+  height: auto;
   display: block;
   border-bottom: var(--border);
 }
 
-.duo-info {
-  padding: 11px 14px;
-}
+.duo-info { padding: 11px 14px; }
+.duo-names { font-family: var(--font-mono); font-weight: 800; font-size: 0.86rem; }
+.duo-sub { font-size: 0.86rem; color: var(--muted); margin-top: 3px; }
 
-.duo-names {
-  font-family: var(--font-mono);
-  font-weight: 800;
-  font-size: 0.86rem;
-}
-
-.duo-sub {
-  font-size: 0.82rem;
-  color: var(--muted);
-  margin-top: 3px;
-}
-
-/* Authors strip */
-.authors-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
+.authors-strip { display: flex; flex-wrap: wrap; gap: 12px; }
 .author-pill {
-  background: var(--paper);
+  background: var(--page-bg);
   border: 2.5px solid var(--ink);
   box-shadow: 3px 3px 0 var(--ink);
   padding: 8px 13px;
-  font-size: 0.86rem;
+  font-size: 0.88rem;
 }
 
-/* Raw Commit Log Table */
+/* Raw Commit Log */
 .log-table-wrap {
-  background: var(--paper);
+  background: var(--page-bg);
   border: var(--border);
   box-shadow: var(--shadow-sm);
   overflow-x: auto;
 }
 
-.log-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.86rem;
-}
-
-.log-table th,
-.log-table td {
+.log-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.log-table th, .log-table td {
   text-align: left;
   padding: 10px 12px;
   border-bottom: 2px solid color-mix(in srgb, var(--ink) 18%, transparent);
 }
-
 .log-table th {
   background: var(--ink);
-  color: var(--paper);
+  color: var(--page-bg);
   font-family: var(--font-mono);
   font-size: 0.78rem;
   text-transform: uppercase;
 }
+.log-table tr:hover td { background: var(--surface); }
 
-.log-table tr:hover td {
-  background: var(--surface);
-}
-
-/* Modal Inspector */
+/* ======================================================
+   MODALS (PANEL INSPECTOR & FREE AI BRAIN DRAWER)
+   ====================================================== */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(10, 10, 16, 0.72);
+  background: rgba(10, 10, 18, 0.74);
   display: none;
   align-items: center;
   justify-content: center;
@@ -859,17 +806,15 @@ body {
   z-index: 999;
 }
 
-.modal-backdrop.open {
-  display: flex;
-}
+.modal-backdrop.open { display: flex; }
 
 .modal-card {
   width: 100%;
   max-width: 680px;
-  max-height: 90vh;
+  max-height: 92vh;
   overflow-y: auto;
-  background: var(--paper);
-  border: var(--border);
+  background: var(--page-bg);
+  border: 4px solid var(--ink);
   box-shadow: 10px 10px 0 var(--ink);
 }
 
@@ -879,34 +824,76 @@ body {
   align-items: center;
   padding: 12px 16px;
   background: var(--accent-2);
-  color: #141414;
-  border-bottom: var(--border);
+  color: #121216;
+  border-bottom: 3.5px solid var(--ink);
 }
 
-.modal-body {
-  padding: 16px;
+.modal-header strong {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  letter-spacing: 0.9px;
 }
 
 .modal-close {
-  background: #141414;
+  background: #121216;
   color: #FFF;
   border: none;
   font-weight: 900;
-  padding: 5px 11px;
+  padding: 6px 12px;
   cursor: pointer;
 }
 
-@media (max-width: 820px) {
-  .comic-cover {
-    grid-template-columns: 1fr;
-  }
-  .comic-grid {
-    grid-template-columns: 1fr;
-  }
-  .comic-panel.wide {
-    grid-column: span 1;
-  }
-  .cover-stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
+.modal-body { padding: 16px; }
+
+.field-group {
+  margin-bottom: 13px;
+}
+
+.field-group label {
+  display: block;
+  font-weight: 800;
+  font-size: 0.85rem;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+}
+
+.field-input, .field-select {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  padding: 9px 11px;
+  border: 2.5px solid var(--ink);
+  background: var(--desk-bg);
+  color: var(--ink);
+}
+
+.field-hint {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.ai-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ai-feedback {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border: 2.5px solid var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  display: none;
+}
+
+.ai-feedback.visible { display: block; }
+.ai-feedback.ok { background: #B7F4E0; color: #121216; }
+.ai-feedback.err { background: #FFE3E3; color: #121216; }
+
+@media (max-width: 840px) {
+  .cover-body, .comic-grid { grid-template-columns: 1fr; }
+  .comic-panel.wide { grid-column: span 1; }
 }

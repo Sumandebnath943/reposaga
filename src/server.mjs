@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { analyzeRepository } from './analyzer.mjs';
 import { getDemoStory } from './demo-story.mjs';
 import { buildStandaloneHtml } from './exporter.mjs';
+import { AI_PROVIDERS, scriptComicWithAi, testAiConnection } from './ai-writer.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
@@ -76,6 +77,35 @@ export function startServer({ port = 4173, initialRepoPath = null } = {}) {
         try {
           const story = analyzeRepository(parsed.repoPath);
           return sendJson(res, 200, story);
+        } catch (err) {
+          return sendJson(res, 400, { error: err.message });
+        }
+      }
+
+      if (req.method === 'GET' && pathname === '/api/ai/providers') {
+        return sendJson(res, 200, { providers: AI_PROVIDERS });
+      }
+
+      if (req.method === 'POST' && pathname === '/api/ai/test') {
+        const raw = await readBody(req);
+        const parsed = JSON.parse(raw || '{}');
+        try {
+          const result = await testAiConnection(parsed);
+          return sendJson(res, 200, result);
+        } catch (err) {
+          return sendJson(res, 400, { error: err.message });
+        }
+      }
+
+      if (req.method === 'POST' && pathname === '/api/ai/rewrite') {
+        const raw = await readBody(req);
+        const parsed = JSON.parse(raw || '{}');
+        if (!parsed.story) {
+          return sendJson(res, 400, { error: 'No story provided to rewrite.' });
+        }
+        try {
+          const enhanced = await scriptComicWithAi(parsed.story, parsed.config || {});
+          return sendJson(res, 200, enhanced);
         } catch (err) {
           return sendJson(res, 400, { error: err.message });
         }

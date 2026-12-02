@@ -300,6 +300,37 @@ function selectChapterPanels(chapterCommits, chapterNumber, totalChapters, avgCh
       .slice(0, 3)
       .map((f) => f.path);
 
+    const baseFiles = topFiles.map((fp) => path.basename(fp));
+    const speaker1 = baseFiles[0] || 'core';
+    const speaker2 = baseFiles[1] || null;
+
+    const narratorByType = {
+      GENESIS: `DAY ONE — ${commit.dateLabel}. AN EMPTY FOLDER AWAKENS...`,
+      REFACTOR_STORM: `WARNING: MASSIVE STRUCTURAL REWIRE IN PROGRESS...`,
+      MASS_PURGE: `THE GREAT PRUNING — ${commit.deleted.toLocaleString()} LINES ERASED...`,
+      BOSS_FIGHT: `RED ALERT! A BUG BREACHED THE PERIMETER...`,
+      MIDNIGHT_OIL: `MEANWHILE, AT ${String(commit.hour).padStart(2, '0')}:XX AM...`,
+      REVERT_TWIST: `PLOT TWIST! EMERGENCY ROLLBACK TRIGGERED...`,
+      MILESTONE_RELEASE: `COUNTDOWN COMPLETE — RELEASE LOCKED IN...`,
+      CHAPTER_CLIMAX: `ACT ${toRoman(chapterNumber)} HEATS UP ON ${commit.dateLabel}...`,
+    };
+
+    const replyByType = {
+      GENESIS: 'Strap in — this codebase is going places!',
+      REFACTOR_STORM: 'Hold onto your imports! Everything is moving!',
+      MASS_PURGE: 'Tell the git log... I tried my best.',
+      BOSS_FIGHT: 'Patch incoming — cover the edge cases!',
+      MIDNIGHT_OIL: 'Is that coffee #4 or #5?',
+      REVERT_TWIST: 'Abort! Pretend that commit never happened!',
+      MILESTONE_RELEASE: 'Tests green! Pop the confetti!',
+      CHAPTER_CLIMAX: `That's +${commit.added} fresh lines on the board!`,
+    };
+
+    const dialogue = [{ speaker: speaker1, text: truncate(commit.subject, 76) }];
+    if (speaker2) {
+      dialogue.push({ speaker: speaker2, text: replyByType[type] || 'Right behind you!' });
+    }
+
     panels.push({
       id: `panel-${chapterNumber}-${panels.length + 1}`,
       chapterNumber,
@@ -307,9 +338,11 @@ function selectChapterPanels(chapterCommits, chapterNumber, totalChapters, avgCh
       layout,
       sfx,
       badge,
+      narratorBox: narratorByType[type] || `MEANWHILE ON ${commit.dateLabel}...`,
       headline,
       caption,
       speechBubble: truncate(commit.subject, 78),
+      dialogue,
       speakerFile: topFiles[0] || null,
       commitHash: commit.shortHash,
       author: commit.author,

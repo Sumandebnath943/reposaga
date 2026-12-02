@@ -1,24 +1,25 @@
 # RepoSaga — Explain It Like My Repo
 
-Turn any local Git repository into an interactive **indie comic book & timeline**, powered by a **100% free, offline Procedural SVG Comic Art Engine** (zero API keys, zero npm dependencies).
+Turn any local Git repository into a printed-style **interactive comic book & timeline**, powered by a **cel-shaded Procedural SVG Comic Art Engine** + optional **Free AI Comic Writer** (OpenRouter `:free`, Cloudflare Workers AI, or 100% local Ollama).
 
 ## Quick Start
 
 ```powershell
-# Launch the interactive web app (starts with a rich sample chronicle, and lets you load any local repo)
+cd D:\project\reposaga
+
+# Launch the interactive comic app (http://127.0.0.1:4173)
 node bin/reposaga.mjs
 
 # Preload a specific local Git repository
-node bin/reposaga.mjs C:\path\to\your-repo
+node bin/reposaga.mjs D:\path\to\your-repo
 
 # Export a single self-contained offline HTML comic book
-node bin/reposaga.mjs C:\path\to\your-repo --export my-repo-saga.html
+node bin/reposaga.mjs D:\path\to\your-repo --export my-repo-saga.html
 ```
 
-## What It Generates (100% Locally)
-- **Chapters / Acts**: Automatically segments commit history by release tags, quiet gaps, and activity bursts.
-- **Procedural Comic Scenes**: 8 data-driven SVG comic scenes (*Genesis*, *Refactor Storm*, *Bug Boss Fight*, *Mass Deletion Thanos-Snap*, *Midnight Oil*, *Revert Plot Twist*, *Milestone Release*, *Momentum Beat*).
-- **File Characters & Arcs**: Every top file becomes a deterministic illustrated mascot with dynamic traits (Protagonist Crown, Battle-Scarred Band-Aids, Night Owl Coffee Mug, Fallen Hero Ghost Halo).
-- **Inseparable Duos**: Co-change coupling bonds showing which files always change together.
-- **3 Visual Themes**: *Indie Zine*, *Manga Noir*, and *Cyber Verse*.
-- **One-Click Standalone HTML Export**: Share your repo's comic book as a single offline `.html` file.
+## Optional Free AI Comic Writer
+Click **✨ AI Writer** in the top toolbar to connect a free AI scriptwriter that reads your actual commit history and writes custom comic titles, narrator boxes, two-character banter, SFX, and character bios:
+- **OpenRouter (`:free`)**: 50 free requests/day, no credit card needed (`openrouter/free`, `meta-llama/llama-3.3-70b-instruct:free`, `qwen/qwen3-coder:free`).
+- **Cloudflare Workers AI**: 10,000 free Neurons/day (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`).
+- **Ollama (Local & Unlimited)**: Runs locally on `http://127.0.0.1:11434/v1` with zero API keys.
+- **Custom OpenAI-Compatible Endpoint**: Works with LM Studio, vLLM, or any OpenAI-format API.
