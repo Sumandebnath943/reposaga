@@ -63,6 +63,15 @@
     const ref = parseGitHubRef(input);
     if (!ref) throw new Error('Enter a GitHub repo like "owner/repo" or "https://github.com/owner/repo".');
 
+    // 1-hour localStorage cache so reloading or re-styling a repo uses 0 GitHub API calls!
+    const cacheKey = `reposaga_gh_v3_${ref.owner.toLowerCase()}/${ref.repo.toLowerCase()}`;
+    try {
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+      if (cached && Date.now() - cached.ts < 60 * 60 * 1000 && cached.story) {
+        return cached.story;
+      }
+    } catch {}
+
     const headers = { Accept: 'application/vnd.github+json' };
     const [repoRes, page1Res] = await Promise.all([
       fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}`, { headers }),
@@ -101,18 +110,12 @@
     // Chronological order (oldest -> newest among fetched window)
     const ordered = rawList.slice().reverse();
 
-    // Pick up to 12 spread-out key commits for file-diff details (keeps GitHub API usage ~14 calls/repo)
+    // Pick up to 6 spread-out key commits for file-diff details (keeps API usage ~8 calls/repo -> 7+ repos/hr!)
     const keyIndices = new Set([0, ordered.length - 1]);
-    const step = Math.max(1, Math.floor(ordered.length / 10));
-    for (let i = 0; i < ordered.length && keyIndices.size < Math.min(10, ordered.length); i += step) {
+    const step = Math.max(1, Math.floor(ordered.length / 5));
+    for (let i = 0; i < ordered.length && keyIndices.size < Math.min(6, ordered.length); i += step) {
       keyIndices.add(i);
     }
-    ordered.forEach((c, idx) => {
-      const msg = (c.commit?.message || '').split('\n')[0].toLowerCase();
-      if (keyIndices.size < 12 && /\b(fix|bug|revert|refactor|rewrite|release|v\d+\.\d+|delete|remove)\b/.test(msg)) {
-        keyIndices.add(idx);
-      }
-    });
 
     const detailMap = new Map();
     await Promise.all(
@@ -385,7 +388,7 @@
     });
 
     const leadCreator = authors[0]?.name ? authors[0].name.split(/\s+/)[0] : 'the crew';
-    return {
+    const storyResult = {
       meta: {
         repoName: `${ref.owner}/${ref.repo}`,
         issueTitle: `THE ${worldName.toUpperCase()} CHRONICLES`,
@@ -427,6 +430,8 @@
         panelId: panelByCommit.get(c.shortHash) || null,
       })),
     };
+    try { localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), story: storyResult })); } catch {}
+    return storyResult;
   }
 
   // Direct browser-side AI call for GitHub Pages static hosting (OpenRouter supports CORS!)

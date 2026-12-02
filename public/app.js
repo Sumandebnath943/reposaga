@@ -461,6 +461,9 @@
       showStatus('');
     } catch (err) {
       showStatus(err.message, 'err');
+      if (!currentStory) {
+        renderStory(window.GitHubComicBridge.getStaticDemoStory(), false);
+      }
     } finally {
       $('#generateBtn').disabled = false;
     }
