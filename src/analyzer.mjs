@@ -1,10 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
+import '../public/story-craft.js';
 
-const require = createRequire(import.meta.url);
-const StoryCraft = require('../public/story-craft.js');
+const StoryCraft = globalThis.StoryCraft;
 
 const MAX_COMMITS = 3000;
 
